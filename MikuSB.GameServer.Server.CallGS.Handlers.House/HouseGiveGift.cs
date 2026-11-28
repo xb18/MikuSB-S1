@@ -324,7 +324,11 @@ public class HouseGiveGift : IHouseFuncHandler
 		}
 		else
 		{
-			item = (uint)((areaId < 90 && areaId != 0) ? (Math.Max(0, areaId) * 50 + 10 + index / 10) : (30000 + AreaSort(areaId) * 10 + index / 10));
+			// 2026-11-28（修复记录第 590 节）：areaId=0 是「小吉特赠」的纪念品展示墙。
+			// 客户端 HouseStorage.GetFurnitureInternel 对 0..50 区域统一按
+			// sid = areaId * 50 + 10 + index / 10 读取（areaId=0 → 10..14），
+			// 原实现把 areaId==0 排除到 30000 段，导致写进去客户端永远读不到。
+			item = (uint)((areaId < 90) ? (Math.Max(0, areaId) * 50 + 10 + index / 10) : (30000 + AreaSort(areaId) * 10 + index / 10));
 		}
 		return (Sid: item, Shift: index % 10 * 3);
 	}
@@ -467,7 +471,13 @@ public class HouseGiveGift : IHouseFuncHandler
 						int num = HouseJson.NumField(obj, "AreaId");
 						int value = HouseJson.NumField(obj, "Index");
 						int num2 = HouseJson.NumField(obj, "FurnitureTmpId");
-						if (num > 0 && num2 > 0)
+						// 2026-11-28（修复记录第 590 节）：原来写的是 num > 0，把 AreaId=0 的记录整批丢掉。
+						// 而「小吉特赠」的纪念品墙就是 AreaId=0（support_furniture.json 里 32 个
+						// Index/FurnitureTmpId 对），于是 MarkFurnitureCollected 里
+						// support.TryGetValue((0, tmpId)) 永远失败 → 展示位一个都不置位 →
+						// 客户端 HouseFurniture.CheckFurnitureById(0, tmpId) 恒为 false →
+						// 点「展示」后界面关闭、纪念品却没挂到墙上。改为只要显式带 AreaId 键就收。
+						if (obj["AreaId"] is JsonValue && num >= 0 && num2 > 0)
 						{
 							_support[(num, num2)] = value;
 						}

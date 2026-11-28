@@ -286,7 +286,9 @@ public class HouseGiftExchange : IHouseFuncHandler
 						int num = HouseJson.NumField(obj, "AreaId");
 						int num2 = HouseJson.NumField(obj, "FurnitureTmpId");
 						int num3 = HouseJson.NumField(obj, "Index");
-						if (num > 0 && num2 > 0 && num3 > 0)
+						// 2026-11-28（修复记录第 590 节）：同 HouseGiveGift.LoadSupport，
+						// AreaId=0（小吉特赠纪念品墙）也是合法区域，不能再被 num > 0 过滤掉。
+						if (obj["AreaId"] is JsonValue && num >= 0 && num2 > 0 && num3 > 0)
 						{
 							_support[(num, num2)] = num3;
 						}
