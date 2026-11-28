@@ -3370,13 +3370,42 @@ mikuRbKeepIdxInst()";
 
 	private static string ToolsScriptDir()
 	{
+		// 第 591 节：这一批脚本是在客户端进程里 dofile 的，找不到就是 pcall 静默失败。
+		// 原来只有「包目录\工具\bp」和「D:\DSH\.tools」两个来源，于是：
+		//   · 只替换 MikuGameServer.dll 的升级方式（旧包装没有 工具\bp）→ 整批补丁消失；
+		//   · 包解到带中文的目录 → Lua 的 dofile 按 ANSI 解释 UTF-8 路径也可能打不开。
+		// 现在改成：开发机仍用 D:\DSH\.tools；其它机器用 BpScripts 内嵌落地出来的
+		// ASCII 目录（%LOCALAPPDATA%\MikuSB\bp），与包放哪、有没有 工具\bp 都无关。
+		try
+		{
+			// MIKU_BP_FORCE_CACHE=1：强制走内嵌落地目录，用来在本机复现「别人机器没有
+			// D:\DSH\.tools」的场景，验证 精神拟境 那几个补丁在缓存目录下也能装上。
+			bool forceCache = string.Equals(Environment.GetEnvironmentVariable("MIKU_BP_FORCE_CACHE"), "1", StringComparison.Ordinal);
+			if (!forceCache && Directory.Exists("D:\\DSH\\.tools"))
+			{
+				return "D:/DSH/.tools";
+			}
+		}
+		catch
+		{
+		}
+		try
+		{
+			string? cached = BpScripts.Ensure();
+			if (!string.IsNullOrEmpty(cached))
+			{
+				return cached;
+			}
+		}
+		catch
+		{
+		}
 		try
 		{
 			string[] candidates = new string[]
 			{
 				Path.Combine(AppContext.BaseDirectory, "工具", "bp"),
-				Path.Combine(Directory.GetCurrentDirectory(), "工具", "bp"),
-				"D:\\DSH\\.tools"
+				Path.Combine(Directory.GetCurrentDirectory(), "工具", "bp")
 			};
 			foreach (string dir in candidates)
 			{
@@ -3600,7 +3629,7 @@ mikuRbKeepIdxInst()";
 			"SkinRandomFix" => SkinRandomFix,
 			"StarWishHallFix" => StarWishHallFix,
 			"PalBuildSeqFallback" => "if MikuPalFixVer ~= 7 then\nMikuPalFixVer = 7\nif _G.MikuPalSeqWrapped ~= true and type(PalManage) == [[table]] and type(PalManage.PlayBuildingSeq) == [[function]] then\n_G.MikuPalSeqWrapped = true\nlocal mMikuSeqOrig = PalManage.PlayBuildingSeq\nlocal function mMikuSeqRestore()\npcall(function() if type(PalClient) == [[table]] then PalClient.CanOpenMap = true end end)\npcall(function()\nlocal pc = UE4.UGameplayStatics.GetPlayerController(GetGameIns(), 0)\nif pc ~= nil then pc.bIgnoreEsc = false end\nend)\npcall(function()\nlocal top = UI.GetTop()\nif top ~= nil then WidgetUtils.SelfHitTestInvisible(top) end\nend)\nend\nPalManage.PlayBuildingSeq = function(name, cb)\nlocal done = false\nlocal function finish()\nif done == true then return end\ndone = true\nmMikuSeqRestore()\nif type(cb) == [[function]] then pcall(cb) end\nend\nlocal has = false\npcall(function()\nlocal a = UE4.ULevelLibrary.GetActorByName(GetGameIns(), [[PalBuildingLevelSeq]] .. tostring(name), UE4.ALevelSequenceActor.StaticClass())\nhas = a ~= nil and a.SequencePlayer ~= nil\nend)\nif has ~= true then\nfinish()\nreturn\nend\nlocal ok = pcall(mMikuSeqOrig, name, finish)\nif ok ~= true then finish() end\nUE4.Timer.Add(8, function() pcall(finish) end)\nend\nend\nif _G.MikuUpRspWrapped ~= true and type(PalManage) == [[table]] and type(PalManage.UpgradeBuildingLevelRsp) == [[function]] then\n_G.MikuUpRspWrapped = true\nif type(PalManage.TryBuildLevelUp) == [[function]] then\nlocal mMikuTryUp = PalManage.TryBuildLevelUp\nPalManage.TryBuildLevelUp = function(nId)\n_G.__mikuPlayerUp = nId\n_G.__mikuPlayerUpAt = os.time()\nreturn mMikuTryUp(nId)\nend\nend\nlocal mMikuUpRsp = PalManage.UpgradeBuildingLevelRsp\nPalManage.UpgradeBuildingLevelRsp = function(tb)\nlocal r = mMikuUpRsp(tb)\npcall(function()\nif type(tb) ~= [[table]] or tb.nId == nil then return end\nlocal want = _G.__mikuPlayerUp\n_G.__mikuPlayerUp = nil\nif want == nil or want ~= tb.nId then return end\nlocal lv = VirCaptureBuild:GetBuildLevel(tb.nId)\nif lv == nil or lv == 0 then return end\nUE4.Timer.Add(0.6, function()\npcall(function()\nPalManage.PlayBuildingSeq(tb.nId, function()\npcall(function() UI.Open([[builtsuccess]], tb.nId) end)\nend)\nend)\nend)\nend)\nreturn r\nend\nend\nMikuPalBusy = 0\nlocal function palFix()\npcall(function()\nlocal ui = UI.GetUI([[buildpop]])\nif ui ~= nil and ui:IsOpen() then\nui.pCallBack = nil\nui.pCancel = nil\nui.bConfirm = nil\nlocal panel = nil\nif type(ui.PopPanel) == [[table]] then panel = ui.PopPanel[15] end\nif panel ~= nil then pcall(function() WidgetUtils.Collapsed(panel) end) end\npcall(function() ui:TryClose() end)\nif ui:IsOpen() then pcall(function() UI.Close(ui) end) end\nend\nmMikuSeqRestore()\nend)\nend\nlocal function palTick()\nlocal busy = false\npcall(function()\nlocal ui = UI.GetUI([[buildpop]])\nif ui ~= nil and ui:IsOpen() and ui.bConfirm == true then busy = true end\nend)\nif busy then\nMikuPalBusy = MikuPalBusy - (-1)\nif MikuPalBusy == 10 then\npalFix()\nMikuPalBusy = 0\nend\nelse\nMikuPalBusy = 0\nend\nUE4.Timer.Add(3, palTick)\nend\nUE4.Timer.Add(3, palTick)\n-- 506：岛上开箱后没有任何反馈，服务端只发奖励、客户端蓝图不弹提示。\nif _G.MikuOpenBoxTipWrapped ~= true and type(VirCapture) == [[table]] and type(VirCapture.DoSaveCaptureMonster) == [[function]] then\n_G.MikuOpenBoxTipWrapped = true\nlocal mMikuSaveCapture = VirCapture.DoSaveCaptureMonster\nVirCapture.DoSaveCaptureMonster = function(a, b)\nlocal r1, r2 = mMikuSaveCapture(a, b)\npcall(function()\nUE4.Timer.Add(1.8, function()\npcall(function() UI.ShowTip([[获得：新星开拓经验 ×200、万能鱼饵 ×2]]) end)\nend)\nend)\nreturn r1, r2\nend\nend\nend",
-			"BossPvpFix" => "local tbF = { [[MIKU_BP_DIR/bppvp.lua]], [[MIKU_BP_DIR/bpweap.lua]], [[MIKU_BP_DIR/bpbossinfo.lua]], [[MIKU_BP_DIR/bpnum.lua]], [[MIKU_BP_DIR/bpdlc.lua]], [[MIKU_BP_DIR/bppart.lua]], [[MIKU_BP_DIR/dlc32fin.lua]], [[MIKU_BP_DIR/dlc32timer.lua]], [[MIKU_BP_DIR/hudret.lua]] }\nif _G.MikuHudFlag == nil then _G.MikuHudFlag = [[MIKU_HUD_FLAG]] end\nif _G.bMikuBossKit ~= true then\n_G.bMikuBossKit = true\nfor _, f in ipairs(tbF) do\npcall(dofile, f)\nend\nend",
+			"BossPvpFix" => "local tbF = { [[MIKU_BP_DIR/bppvp.lua]], [[MIKU_BP_DIR/bpweap.lua]], [[MIKU_BP_DIR/bpbossinfo.lua]], [[MIKU_BP_DIR/bpnum.lua]], [[MIKU_BP_DIR/bpdlc.lua]], [[MIKU_BP_DIR/bppart.lua]], [[MIKU_BP_DIR/dlc32fin.lua]], [[MIKU_BP_DIR/dlc32timer.lua]], [[MIKU_BP_DIR/hudret.lua]] }\nif _G.MikuHudFlag == nil then _G.MikuHudFlag = [[MIKU_HUD_FLAG]] end\nif _G.bMikuBossKit ~= true then\n_G.bMikuBossKit = true\nlocal lf = nil\nlocal function bplog(s)\nif lf == nil then\nlf = io.open([[MIKU_BP_DIR/load.txt]], [[w]])\nif lf == nil then\nlocal t = os.getenv([[TEMP]])\nif t then lf = io.open(t .. [[/mikusb_bp_load.txt]], [[w]]) end\nend\nif lf then lf:write(os.date([[%Y-%m-%d %H:%M:%S]])) lf:write(string.char(10)) end\nend\nif lf then lf:write(s) lf:write(string.char(10)) end\nend\nlocal nfail = 0\nfor _, f in ipairs(tbF) do\nlocal ok, e = pcall(dofile, f)\nif ok then bplog([[ok   ]] .. f) else nfail = nfail - (-1) bplog([[FAIL ]] .. f .. [[ :: ]] .. tostring(e)) end\nend\nbplog([[fail=]] .. tostring(nfail) .. [[ dir=]] .. [[MIKU_BP_DIR]])\nif lf then lf:close() end\nend",
 			"PrologueSkip" => "local LOGF = [[D:/DSH/.tools/prologue.log]]\nlocal MOD = [[UMG.Dialogue.DialogueMgr]]\nlocal function L(s)\nlocal f = io.open(LOGF, [[a]])\nif f then\nf:write(os.date([[%H:%M:%S]]) .. [[ ]] .. tostring(s))\nf:write(string.char(10))\nf:close()\nend\nend\nlocal function findDlg()\nif type(_G.UI) ~= [[table]] or type(UI.tbWidget) ~= [[table]] then return nil end\nfor _, r in pairs(UI.tbWidget) do\nif type(r) == [[table]] and r.sName == [[dialogue]] and r.IsGuideing == true then return r end\nend\nreturn nil\nend\nlocal function isOld()\nlocal G = _G.GuideLogic\nif type(G) ~= [[table]] or type(G.IsGuideComplete) ~= [[function]] then return true end\nlocal ok, r = pcall(G.IsGuideComplete, G, G.BeginnerGId or 187)\nif not ok then return true end\nreturn r == true\nend\nlocal function doSkip(tag)\nif _G.bMikuPrologueSkip == true then return end\nif isOld() ~= true then return end\nlocal dlg = findDlg()\nif dlg == nil then return end\nlocal pl = package.loaded\nlocal M = pl[MOD]\nlocal G = _G.GuideLogic\nif type(M) ~= [[table]] or type(G) ~= [[table]] then return end\n_G.bMikuPrologueSkip = true\npcall(M.ForceCloseSequence, M)\npcall(M.Stop, M)\npcall(G.SkipAllGuide, G)\npcall(G.EndGuide, G)\nL(tag .. [[ skipped prologue guide dialogue]])\nend\ndoSkip([[load]])\nif type(_G.EventSystem) == [[table]] and type(_G.EventSystem.Trigger) == [[function]] and _G.bMikuPrologueHook ~= true then\n_G.bMikuPrologueHook = true\nlocal old = _G.EventSystem.Trigger\nlocal n = 0\n_G.EventSystem.Trigger = function(e, ...)\nn = n - (-1)\nif (n % 40) == 0 then pcall(doSkip, [[tick]]) end\nreturn old(e, ...)\nend\nend",
 			"NoFormerShop" => NoFormerShop,
 			"Dlc24Unlock" => Dlc24Unlock,
