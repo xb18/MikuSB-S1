@@ -17,17 +17,44 @@ namespace MikuSB.GameServer.Server.CallGS.Handlers.House;
 /// 数据来源：Resources/achievement/activity_quest.json（GroupID_Quest=7，水弹条目 20101~20120，
 /// Type 字段即客户端的 AchType）。旧版本服务端没有这个处理器，所有上报被丢弃，
 /// 导致 Gid=7 的属性永远没有进度，任务奖励一领就是空。
-/// 规则：把该 AchType 下所有 20100~20199 的条目写满进度（Val = (Val &amp; 1) | CheckValue &lt;&lt; 1），
-/// 保留最低位的「已领」标记不动。
+/// 规则：把该 AchType 下、落在白名单 ID 段里的条目写满进度
+/// （Val = (Val &amp; 1) | CheckValue &lt;&lt; 1），保留最低位的「已领」标记不动。
+/// 第 610 节把白名单从「只有 20100~20199」扩到猜心对局 / 预览任务 / 冰趣蜜弹 / 推币机，
+/// 否则「完成一局心动水弹、契影定格、猜心对局、冰趣蜜弹」这四条预览任务永远收不到进度。
 /// </summary>
 [HouseFunc("CompleteAchievement")]
 public class CompleteAchievement : IHouseFuncHandler
 {
 	private const uint QuestGid = 7u;
 
-	private const int MinId = 20100;
+	/// <summary>
+	/// 允许写入的成就 ID 段（第 610 节扩过）。
+	/// 原来只认 20100~20199（心动水弹自身的 20 条），于是客户端上报
+	/// 「完成一局心动水弹 / 契影定格 / 猜心对局 / 冰趣蜜弹」这四条预览任务
+	/// （20703~20706，Type 336~339）时被直接过滤掉，进度永远不写。
+	/// 现按已知的小游戏成就段白名单放行，仍不接受任意 Type（避免把
+	/// 同 Type 的其它期任务一起推满，例如 Type 120 有 79 条）。
+	/// </summary>
+	private static readonly (int Min, int Max)[] AllowedRanges =
+	{
+		(20100, 20199),
+		(20500, 20599),
+		(20700, 20799),
+		(20900, 20999),
+		(24000, 24099)
+	};
 
-	private const int MaxId = 20199;
+	private static bool InRange(int id)
+	{
+		foreach ((int Min, int Max) range in AllowedRanges)
+		{
+			if (id >= range.Min && id <= range.Max)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
 
 	private static Dictionary<int, List<KeyValuePair<int, int>>>? _byType;
 
@@ -94,7 +121,7 @@ public class CompleteAchievement : IHouseFuncHandler
 					{
 						int id = HouseJson.NumField(obj, "ID");
 						int type = HouseJson.NumField(obj, "Type");
-						if (id < MinId || id > MaxId || type <= 0)
+						if (!InRange(id) || type <= 0)
 						{
 							continue;
 						}

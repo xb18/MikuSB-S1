@@ -152,6 +152,29 @@ public class HandlerReqLogin : Handler
 			ActivityWindowGuard.OnLogin(connection);
 			DormDailyEvents.Ensure(connection.Player);
 			DormPuzzleService.Ensure(connection.Player);
+			// 第 607 节（2026-11-29）：宿舍活动任务「闲情逸致」走的是属性组 7
+			// （activity_quest.json），而 TaskEventService 过去只写成就的组 2，
+			// 组 7 里 1401~1415 一条都不存在 —— 五项任务永远 0/N、领不了奖。
+			// 这里按基地现有数据补一次快照，历史进度当场补齐；之后由 TaskEventService 增量维护。
+			try
+			{
+				ActivityQuestService.Refresh(connection.Player, null, 117, 119, 120, 121, 122, 123, 124);
+			}
+			catch (Exception exActQuest)
+			{
+				Logger.Warn("ActivityQuestService.Refresh failed: " + exActQuest.Message);
+			}
+			// 第 610 节：闲情逸致里「完成一局心动水弹 / 猜心对局 / 冰趣蜜弹」三条预览任务
+			// 历史上从来没被写过（客户端上报的 AchType 被旧处理器按 20100~20199 过滤），
+			// 按基地已有数据补一次，玩过的不必再打一局。
+			try
+			{
+				await PreviewQuestBackfill.ApplyAsync(connection);
+			}
+			catch (Exception exPreview)
+			{
+				Logger.Warn("PreviewQuestBackfill failed: " + exPreview.Message);
+			}
 			// 第 248 节：心意寄语当期期号写进属性 72/1。
 			// 客户端 GetActId() = me:GetAttribute(72,1)，为 0 时 tbActConf[0]=nil，
 			// 心意寄语界面白屏。必须在下面发 PacketRspLogin（183 行）之前写，

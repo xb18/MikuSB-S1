@@ -10,6 +10,7 @@ using MikuSB.Database;
 using MikuSB.Database.Character;
 using MikuSB.Database.Inventory;
 using MikuSB.Database.Player;
+using MikuSB.GameServer.Game.Activity;
 using MikuSB.GameServer.Game.Player;
 using MikuSB.Proto;
 
@@ -277,9 +278,28 @@ public static class TaskEventService
 				}
 			}
 		}
+		// 第 607 节：achievement.json 只覆盖成就（属性组 2）。宿舍类活动任务在
+		// activity_quest.json（属性组 7），上面这段永远碰不到它，所以同一个事件在这里
+		// 再往组 7 写一份 —— 否则「闲情逸致」的五项任务永远是 0/N。
+		try
+		{
+			ActivityQuestService.OnEvent(player, type, amount);
+		}
+		catch
+		{
+		}
 	}
 
 	public static void RefreshSnapshot(PlayerInstance player, params int[] types)
+	{
+		RefreshSnapshot(player, (NtfSyncPlayer?)null, types);
+	}
+
+	/// <summary>
+	/// 第 608 节：带同步通道的快照刷新。原来只入库不推包，客户端面板要重登才变，
+	/// 用户做完了还看到 0/N，只能判定为「无法完成」。
+	/// </summary>
+	public static void RefreshSnapshot(PlayerInstance player, NtfSyncPlayer? sync, params int[] types)
 	{
 		HashSet<int> hashSet = types.ToHashSet();
 		foreach (JsonObject item in TaskProgressService.LoadTasks())
@@ -338,6 +358,16 @@ public static class TaskEventService
 			}
 		}
 		Save(player);
+		// 第 607 节（2026-11-29）：同一张快照再写一遍「闲情逸致」的组 7。
+		// 之前 RefreshSnapshot(121,122,123,124) 只更新了成就，活动任务那五条一直读不到值。
+		// 第 608 节：把调用方的 sync 透传下去，客户端面板才会当场刷新。
+		try
+		{
+			ActivityQuestService.Refresh(player, sync, types);
+		}
+		catch
+		{
+		}
 	}
 
 	public static void OnWeaponUpgrade(PlayerInstance player, int count = 1)

@@ -25,6 +25,10 @@ public class PubGameSettlement : IHouseFuncHandler
 			await PubAttr.SetAttrAsync(connection, sid, player.GetAttr(101u, sid) + addExp, sync);
 		}
 		await PubAttr.UpdateHistoryAsync(connection, player, root, isWin, rank, sync);
+		// 第 610 节：活动「闲情逸致」的 20705「完成一局猜心对局游戏」（Type 338）。
+		// 客户端 CompleteAchievement 上报的 AchType 被旧处理器按 20100~20199 过滤掉了，
+		// 这里在结算处直接标完成（幂等，已领位不动）。
+		await HouseAchievementClaim.MarkCompleteAsync(connection, 20705, sync);
 		JsonObject rsp = new JsonObject();
 		foreach (var (key, jsonNode2) in root)
 		{

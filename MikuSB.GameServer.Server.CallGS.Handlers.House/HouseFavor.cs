@@ -23,7 +23,11 @@ public static class HouseFavor
 
 	private static List<(int Level, int Need)>? _houseLevels;
 
-	public static async Task<(uint Added, int PreLevel, int NewLevel)> Award(Connection connection, int girlId, uint points, NtfSyncPlayer sync)
+	/// <param name="sendImmediate">
+	/// 是否立刻补 1011 把属性推到客户端。送礼/剧情等「人就在基地里」的场景需要（默认）；
+	/// 作战结算发好感时人不在基地、好感条也没打开，走 1004 同步包即可（第 600 节）。
+	/// </param>
+	public static async Task<(uint Added, int PreLevel, int NewLevel)> Award(Connection connection, int girlId, uint points, NtfSyncPlayer sync, bool sendImmediate = true)
 	{
 		PlayerInstance player = connection.Player;
 		if (player == null || girlId <= 0 || points == 0)
@@ -46,7 +50,7 @@ public static class HouseFavor
 		}
 		uint packed = (uint)(level | (point << 11));
 		// sendImmediate: 客户端好感条读本地属性缓存，只走 1004 同步包不会立刻刷新，必须补 1011。
-		await HouseAttr.SetAsync(connection, sid, packed, sync, false, sendImmediate: true);
+		await HouseAttr.SetAsync(connection, sid, packed, sync, false, sendImmediate);
 		return (Added: points, PreLevel: preLevel, NewLevel: level);
 	}
 

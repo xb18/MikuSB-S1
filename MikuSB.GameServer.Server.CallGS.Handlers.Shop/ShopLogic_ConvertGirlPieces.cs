@@ -20,20 +20,22 @@ public class ShopLogic_ConvertGirlPieces : CallGSHandler
 
 	private static readonly Logger Log = new Logger("ShopLogic_ConvertGirlPieces");
 
-	private const string AwardApi = "Item_ConvertGirlPieces";
-
 	private const uint SuppliesGenre = 5u;
 
 	private const uint PieceDetail = 4u;
 
+	/// <summary>分解产物大类：5-19-x-x。</summary>
 	private const uint CutDetail = 19u;
 
-	private const uint CutLevel = 1u;
+	/// <summary>分解产物的 Particular 段恒为 1，档位在 Level 段。</summary>
+	private const uint CutParticular = 1u;
 
-	private const uint CutParticularLow = 1u;
+	/// <summary>颜色档位 → 产物 Level：1 = 原初思念片段（紫），2 = 新选思念片段（橙）。</summary>
+	private const uint CutLevelLow = 1u;
 
-	private const uint CutParticularHigh = 2u;
+	private const uint CutLevelHigh = 2u;
 
+	/// <summary>每 1 个提取物分解出 10 个思念片段。</summary>
 	private const uint CutPerPiece = 10u;
 
 	private const uint MaxPieceCount = 999999u;
@@ -77,7 +79,16 @@ public class ShopLogic_ConvertGirlPieces : CallGSHandler
 			{
 				return Reject(player, "piece " + Describe(pieceGdpl) + " is not a character piece");
 			}
-			if (pieceGdpl[1] != girlGdpl[1] || pieceGdpl[2] != girlGdpl[2])
+			if (girlGdpl[0] != 1)
+			{
+				return Reject(player, "card " + Describe(girlGdpl) + " is not a girl card");
+			}
+			CardExcel cardConfig = GameData.CardData.Values.FirstOrDefault((CardExcel x) => (ulong)x.Genre == (ulong)girlGdpl[0] && x.Detail == girlGdpl[1] && x.Particular == girlGdpl[2] && x.Level == girlGdpl[3]);
+			if (cardConfig == null)
+			{
+				return Reject(player, "card " + Describe(girlGdpl) + " has no template");
+			}
+			if (!IsPieceOfCard(cardConfig, pieceGdpl, girlGdpl))
 			{
 				return Reject(player, "piece " + Describe(pieceGdpl) + " does not belong to card " + Describe(girlGdpl));
 			}
@@ -99,10 +110,10 @@ public class ShopLogic_ConvertGirlPieces : CallGSHandler
 			{
 			case 3:
 			case 4:
-				value = 1u;
+				value = CutLevelLow;
 				break;
 			case 5:
-				value = 2u;
+				value = CutLevelHigh;
 				break;
 			default:
 				value = 0u;
@@ -111,22 +122,25 @@ public class ShopLogic_ConvertGirlPieces : CallGSHandler
 			if (1 == 0)
 			{
 			}
-			uint cutParticular = value;
-			if (cutParticular == 0)
+			// 分解产物是 5-19-1-档位：Detail=19、Particular 固定 1，颜色档位落在 Level 上。
+			// 配置里只有 5-19-1-1（原初思念片段，紫）和 5-19-1-2（新选思念片段，橙），
+			// 早期代码把档位写进了 Particular，拼出 5-19-2-1 这种不存在的号，所以必然被拒。
+			uint cutLevel = value;
+			if (cutLevel == 0)
 			{
 				return Reject(player, $"piece {Describe(pieceGdpl)} has unconvertible color {piece.Color}");
 			}
-			if (!GameData.SuppliesByFullId.ContainsKey(GameResourceTemplateId.FromGdpl(5u, 19u, cutParticular, 1u)))
+			if (!GameData.SuppliesByFullId.ContainsKey(GameResourceTemplateId.FromGdpl(SuppliesGenre, CutDetail, CutParticular, cutLevel)))
 			{
-				return Reject(player, $"converted supply {5u}-{19u}-{cutParticular}-{1u} has no template");
+				return Reject(player, $"converted supply {SuppliesGenre}-{CutDetail}-{CutParticular}-{cutLevel} has no template");
 			}
 			requests.Add(new PieceRequest(pieceGdpl, count));
 			wantedPieces[pieceTemplate] = wantedPieces.GetValueOrDefault(pieceTemplate) + count;
-			if (!awardTotals.ContainsKey(cutParticular))
+			if (!awardTotals.ContainsKey(cutLevel))
 			{
-				awardOrder.Add(cutParticular);
+				awardOrder.Add(cutLevel);
 			}
-			awardTotals[cutParticular] = awardTotals.GetValueOrDefault(cutParticular) + count * 10;
+			awardTotals[cutLevel] = awardTotals.GetValueOrDefault(cutLevel) + count * CutPerPiece;
 			piece = null;
 		}
 		List<BaseGameItemInfo> wallets = new List<BaseGameItemInfo>(wantedPieces.Count);
@@ -154,15 +168,15 @@ public class ShopLogic_ConvertGirlPieces : CallGSHandler
 		}
 		await player.SendPacket(new PacketNtfCallScript(wallets));
 		List<uint[]> rewardRows = new List<uint[]>(awardOrder.Count);
-		foreach (uint cutParticular2 in awardOrder)
+		foreach (uint cutLevel2 in awardOrder)
 		{
 			rewardRows.Add(new uint[5]
 			{
-				5u,
-				19u,
-				cutParticular2,
-				1u,
-				awardTotals[cutParticular2]
+				SuppliesGenre,
+				CutDetail,
+				CutParticular,
+				cutLevel2,
+				awardTotals[cutLevel2]
 			});
 		}
 		NtfSyncPlayer sync = new NtfSyncPlayer();
@@ -170,13 +184,38 @@ public class ShopLogic_ConvertGirlPieces : CallGSHandler
 		PortCurrency.Persist(player);
 		uint spentPieces = wantedPieces.Values.Aggregate(0u, (uint total, uint num) => total + num);
 		Log.Info($"Conversion, uid={player.Uid}: {spentPieces} piece(s) into {string.Join(" + ", rewardRows.Select(Describe))}");
-		return CallGSResult.Ok(new JsonObject { ["tbAward"] = award }, sync, "Item_ConvertGirlPieces");
+		// 不指定 api：CallGSHandler 会回落到请求名 ShopLogic_ConvertGirlPieces，
+		// 与其他处理器一致。原来硬写 Item_ConvertGirlPieces 是猜的，客户端并不等这个名字。
+		return CallGSResult.Ok(new JsonObject { ["tbAward"] = award }, sync);
 	}
 
 	private static CallGSResult Reject(PlayerInstance player, string reason)
 	{
 		Log.Warn($"Rejected ShopLogic_ConvertGirlPieces request, uid={player.Uid}: {reason}");
 		return CallGSResult.Error("error.BadParam");
+	}
+
+	/// <summary>
+	/// 判断这份提取物是否属于该角色卡。
+	/// 权威依据是角色卡模板自己的 Pieces 字段（card.girl143 → [[5,4,14,3,30]]），
+	/// 而不是把两者的 GDPL 按位对齐：提取物是 5-4-14-3，角色卡是 1-14-3-1，
+	/// 只有「提取物.Particular == 卡.Detail」「提取物.Level == 卡.Particular」这种错位对应，
+	/// 早期代码却拿固定的 Detail=4 去比卡片的 Detail，等于恒不成立，所以点击分解必然被拒。
+	/// </summary>
+	private static bool IsPieceOfCard(CardExcel card, uint[] pieceGdpl, uint[] girlGdpl)
+	{
+		if (card.Pieces != null && card.Pieces.Count > 0)
+		{
+			foreach (List<int> row in card.Pieces)
+			{
+				if (row != null && row.Count >= 4 && row[0] == pieceGdpl[0] && row[1] == pieceGdpl[1] && row[2] == pieceGdpl[2] && row[3] == pieceGdpl[3])
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+		return pieceGdpl[2] == girlGdpl[1] && pieceGdpl[3] == girlGdpl[2];
 	}
 
 	private static uint[]? ReadGdpl(JsonNode? node, int parts)

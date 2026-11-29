@@ -115,6 +115,10 @@ public class ThrowGameSettlement : IHouseFuncHandler
 			}
 		}
 		await HouseAttr.SetAsync(connection, 17004u, (uint)Math.Max(0, exp), sync);
+		// 第 610 节：活动「闲情逸致」的 20706「完成一局冰趣蜜弹游戏」（Type 339）。
+		// 客户端 tbFinishAchievId 里只会带 20930~20949 这批游戏内成就，20706 永远不在名单里，
+		// 所以在这里按「结算过一次＝完成一局」直接标完成。
+		await HouseAchievementClaim.MarkCompleteAsync(connection, 20706, sync);
 		DatabaseHelper.SaveDatabaseType(player.Data);
 		// 2026-11-12 追加（修复记录第 266 节）：连战模式完成一关就结束。
 		// 客户端的结算回调 ThrowGameSettlementRsp 只读 nAddExp，随后把整个回包当作

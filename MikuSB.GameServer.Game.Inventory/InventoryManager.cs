@@ -458,6 +458,62 @@ public class InventoryManager(PlayerInstance player) : BasePlayerManager(player)
 		return itemInfo;
 	}
 
+	/// <summary>
+	/// 按 [G,D,P,L] 直通入包，绕过奖励接口的 LuaType 分流（2026-11-28 修复记录第 602 节）。
+	///
+	/// 背景：巴德尔试剂走 Resources/item/templates/others.json，LuaType=vigor_box、
+	/// Param1=30 / 60。奖励接口 RewardManager.GrantUseableAsync 对 vigor_box 的处理是
+	/// 「按体力折算」——moneyType=4 → Player.AddCurrency(4, Param1 × count)，直接把体力
+	/// 加满（还受 levels.json 的 MaxVigor 封顶），背包里一条都不会出现。
+	/// 所以 GM 命令走 GrantRewardAsync 发试剂，实际只涨体力，玩家看到的就是「点了没反应」。
+	/// 本方法照 AddSuppliesItem 的做法直接写 Items 并推同步，不碰货币/体力。
+	/// 上限取模板 GMnum（试剂三档都是 999），没配就退回 99999。
+	/// </summary>
+	public async ValueTask<BaseGameItemInfo?> AddOtherItemRaw(uint genre, uint detail, uint particular, uint level, uint count, bool sendPacket = true)
+	{
+		ulong templateId = GameResourceTemplateId.FromGdpl(genre, detail, particular, level);
+		// 必须先查 OtherItemByFullId：这是按 [G,D,P,L] 打包好的全量表，
+		// OtherItemData.Values 里并不保证含每一条（试剂三档就只在前者里），
+		// 之前只扫 Values 导致 AddOtherItemRaw 对 4-2-1-3/4 直接返回 null（回执 L3=FAIL）。
+		if (!GameData.OtherItemByFullId.TryGetValue(templateId, out OtherItemExcel? cfg) || cfg == null)
+		{
+			cfg = GameData.OtherItemData.Values.FirstOrDefault((OtherItemExcel x) => x.Genre == genre && x.Detail == detail && x.Particular == particular && x.Level == level);
+		}
+		if (cfg == null)
+		{
+			return null;
+		}
+		uint maxCount = ((cfg.GMnum != 0) ? cfg.GMnum : 99999u);
+		uint giveCount = Math.Min(count, maxCount);
+		BaseGameItemInfo existing = InventoryData.Items.Values.FirstOrDefault((BaseGameItemInfo x) => x.TemplateId == templateId);
+		if (existing != null)
+		{
+			existing.ItemCount = Math.Min(existing.ItemCount + giveCount, maxCount);
+			if (sendPacket)
+			{
+				await Player.SendPacket(new PacketNtfCallScript(new List<BaseGameItemInfo>(1) { existing }));
+			}
+			return existing;
+		}
+		BaseGameItemInfo itemInfo = new BaseGameItemInfo
+		{
+			TemplateId = templateId,
+			UniqueId = InventoryData.NextUniqueUid++,
+			ItemType = ItemTypeEnum.TYPE_USEABLE,
+			ItemCount = giveCount
+		};
+		while (InventoryData.Items.ContainsKey(itemInfo.UniqueId))
+		{
+			itemInfo.UniqueId = InventoryData.NextUniqueUid++;
+		}
+		InventoryData.Items[itemInfo.UniqueId] = itemInfo;
+		if (sendPacket)
+		{
+			await Player.SendPacket(new PacketNtfCallScript(new List<BaseGameItemInfo>(1) { itemInfo }));
+		}
+		return itemInfo;
+	}
+
 	public async ValueTask<BaseGameItemInfo?> AddWeaponSkinItem(ItemTypeEnum genre, uint detail, uint particular, uint level = 1u, bool sendPacket = true)
 	{
 		if (genre != ItemTypeEnum.TYPE_WEAPON_SKIN)

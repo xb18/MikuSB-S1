@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Threading.Tasks;
 using MikuSB.Database.Player;
+using MikuSB.GameServer.Game.Activity;
 using MikuSB.GameServer.Game.Player;
 using MikuSB.Proto;
 
@@ -83,6 +84,8 @@ internal static class HouseAttr
 			await ClearGirlSlotsAsync(connection, (int)occupant, sync);
 			await SetAsync(connection, GirlRoomNumSid((int)occupant), 100u, sync);
 		}
+		// 第 607 节：入住人数变了，「闲情逸致」的 1401/1406/1411（N 个队员入住宿舍房间）跟着刷新。
+		ActivityQuestService.Refresh(player, sync, 123);
 	}
 
 	internal static int FindGirlRoom(PlayerInstance player, int girlId)
@@ -120,6 +123,8 @@ internal static class HouseAttr
 		int roomId = FindGirlRoom(player, girlId);
 		await ClearGirlSlotsAsync(connection, girlId, sync);
 		await SetAsync(connection, GirlRoomNumSid(girlId), 100u, sync);
+		// 第 607 节：搬出后入住人数减少，活动任务只升不降，这里刷新不会让已完成的退回去。
+		ActivityQuestService.Refresh(player, sync, 123);
 		return roomId;
 	}
 

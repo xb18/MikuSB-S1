@@ -22,6 +22,8 @@ internal static class RikiHandbookService
 
 	private static List<uint>? _forceIds;
 
+	private static List<uint>? _allIds;
+
 	public static int Ensure(PlayerInstance player, NtfSyncPlayer? sync)
 	{
 		HashSet<ulong> hashSet = OwnedTemplates(player);
@@ -59,6 +61,65 @@ internal static class RikiHandbookService
 			DatabaseHelper.SaveDatabaseType(player.Data);
 		}
 		return num;
+	}
+
+	/// <summary>
+	/// 图鉴全解锁（2026-11-28 新增，修复记录第 602 节）：把 Riki.json 里**全部 Type** 的条目
+	/// 一次性写进 103 组位图，不再只限 ForceUnlockTypes 那六类。
+	///
+	/// 为什么不复用 UnlockForceTypes：
+	///   · ForceUnlockTypes 只覆盖「私服拿不到记录」的六类（敌方情报 / 探索见闻 / BGM / CG /
+	///     见闻词典 / 纪念信物）；队员档案（Type 1）、时装（Type 5）、后勤（Type 3）原本靠
+	///     玩家背包里的实物在 Ensure() 里点亮，新号或删过道具的号会缺格。
+	///   · 这里是 GM 按钮的语义：不管有没有实物，一次点满 1646 条。
+	/// 幂等：已置位的条目 TrySet 返回 false，不重复计数。
+	/// 只写解锁位，不写红点位（sid+500），避免点开图鉴满屏红点（同第 88 节）。
+	/// </summary>
+	public static int UnlockAll(PlayerInstance player, NtfSyncPlayer? sync)
+	{
+		int num = 0;
+		foreach (uint item in AllIds())
+		{
+			if (TrySet(player, item, sync))
+			{
+				num++;
+			}
+		}
+		if (num > 0)
+		{
+			DatabaseHelper.SaveDatabaseType(player.Data);
+		}
+		return num;
+	}
+
+	/// <summary>Riki.json 里全部条目的 Id（不分 Type），按文件顺序。</summary>
+	private static List<uint> AllIds()
+	{
+		if (_allIds != null)
+		{
+			return _allIds;
+		}
+		_allIds = new List<uint>();
+		try
+		{
+			string path = Path.Combine(Directory.GetCurrentDirectory(), "Resources", "riki", "riki.json");
+			if (!File.Exists(path))
+			{
+				return _allIds;
+			}
+			HashSet<uint> seen = new HashSet<uint>();
+			foreach (JToken item in JArray.Parse(File.ReadAllText(path)))
+			{
+				if (item is JObject jObject && uint.TryParse(jObject["Id"]?.ToString(), out var result) && result != 0 && seen.Add(result))
+				{
+					_allIds.Add(result);
+				}
+			}
+		}
+		catch
+		{
+		}
+		return _allIds;
 	}
 
 	private static bool TrySet(PlayerInstance player, uint id, NtfSyncPlayer? sync)

@@ -86,6 +86,13 @@ public class RouletteEnd : IHouseFuncHandler
 		{
 			DatabaseHelper.SaveDatabaseType(connection.Player.Data);
 		}
+		// 第 610 节：活动「闲情逸致」的 20703「完成一局心动水弹游戏」（Type 336）。
+		// 客户端靠 CompleteAchievement 上报 AchType，但旧处理器只认 20100~20199，
+		// 20703 被范围过滤掉；这里再补一道服务端兜底，走结算就一定算完成。
+		if (rounds > 0 || isSuccess == 0)
+		{
+			await HouseAchievementClaim.MarkCompleteAsync(connection, 20703, sync);
+		}
 		await CallGSRouter.SendScript(connection, "House_Request", HouseRequestScript.Synthesize(root), sync);
 	}
 }

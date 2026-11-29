@@ -19,11 +19,22 @@ public class GetMassageLevelReward : IHouseFuncHandler
 		// 2026-11-13 改（修复记录第 272 节）：等级上限 15（MassageLevelPoint 只有 15 档），
 		// 奖励配置在 Resources/house/massage/，一个等级可能给多件物品。
 		int level = Math.Clamp(HouseJson.NumField(root, "Level"), 1, HouseMassageHelper.MaxLevel);
+		// 2026-11-28 修（卡加载）：客户端 HouseMessageHandle 里领等级奖励的回包叫
+		// GetMassageLevelRewardRsp（探针 mh.log 导出确认），原来回显请求名
+		// GetMassageLevelReward → 找不到回调 → Connection 遮罩不关，看起来就是「点了领取一直转」。
 		JsonObject rsp = new JsonObject
 		{
-			["FuncName"] = "GetMassageLevelReward",
+			["FuncName"] = "GetMassageLevelRewardRsp",
 			["tbReward"] = new JsonArray()
 		};
+		// 请求参数原样回带（MassageSuccess 同款做法）：Level 等字段客户端回调里可能直接读。
+		foreach (var (key, value) in root)
+		{
+			if (!(key == "FuncName") && !(key == "tblog") && !rsp.ContainsKey(key))
+			{
+				rsp[key] = value?.DeepClone();
+			}
+		}
 		NtfSyncPlayer sync = new NtfSyncPlayer();
 		List<List<uint>> items = HouseMassageHelper.LevelRewardItems(level);
 		PlayerInstance? player = connection.Player;
@@ -51,7 +62,18 @@ public class GetMassageLevelReward : IHouseFuncHandler
 					}
 					granted.Add(new JsonArray(row));
 				}
-				rsp["tbReward"] = granted;
+				// 2026-11-28 修（弹「获得道具」空白）：umg_dorm_massage_girl.UpdateRewardState
+				// 领完直接 Item.Gain(tbParam.tbReward)，Gain 把入参当「奖励行数组」逐行解析
+				// （每行 5 个数 = Genre/Detail/Particular/Level/Num）。原来 tbReward 只放单行
+				// [8,51,2,3,1]，Gain 就把这 5 个数字当成 5 件道具，全查不到 → 弹窗只剩空格子。
+				// 与心动水弹 GetWaterGunLevelReward 同款：tbReward / tbRewards / tbRewardList
+				// 一律给「行数组的数组」，单行时也是 [[8,51,2,3,1]]。
+				rsp["tbRewards"] = granted.DeepClone();
+				rsp["tbReward"] = granted.DeepClone();
+				rsp["tbRewardList"] = granted.DeepClone();
+				rsp["ListReward"] = granted.DeepClone();
+				rsp["bReceived"] = true;
+				rsp["bCanGet"] = false;
 				DatabaseHelper.SaveDatabaseType(player.Data);
 				DatabaseHelper.SaveDatabaseType(player.InventoryManager.InventoryData);
 				DatabaseHelper.SaveDatabaseType(player.CharacterManager.CharacterData);
@@ -61,6 +83,6 @@ public class GetMassageLevelReward : IHouseFuncHandler
 		// 2026-11-13 追加（修复记录第 271 节）：顺带补齐 20702「完成一次神经调理」的进度，
 		// 老存档调理过但成就没标记的，点一次领取就会补上。
 		await HouseMassageAttr.MarkAchievementIfNeededAsync(connection, sync);
-		await CallGSRouter.SendScript(connection, "House_Request", rsp.ToJsonString(), sync);
+		await CallGSRouter.SendScript(connection, "House_Request", HouseRequestScript.Success(rsp), sync);
 	}
 }

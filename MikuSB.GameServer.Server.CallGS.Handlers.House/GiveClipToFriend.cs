@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using MikuSB.Database;
+using MikuSB.GameServer.Game.Activity;
 using MikuSB.GameServer.Game.Player;
 using MikuSB.GameServer.Server.CallGS.Handlers;
 using MikuSB.Proto;
@@ -118,6 +119,8 @@ public class GiveClipToFriend : IHouseFuncHandler
 		await HouseAttr.SetAsync(connection, clipSid, (uint)((received << 15) | (owned - 1)), sync);
 		int sendCount = (int)HouseAttr.Read(player, SendCountSid) + 1;
 		await HouseAttr.SetAsync(connection, SendCountSid, (uint)sendCount, sync);
+		// 第 607 节：「闲情逸致」的 1409（赠送 N 次信源断片）按本周赠送次数 3171 刷新。
+		ActivityQuestService.Refresh(player, sync, 119);
 		bool silver = sendCount <= WeeklySilverMax;
 		if (silver)
 		{

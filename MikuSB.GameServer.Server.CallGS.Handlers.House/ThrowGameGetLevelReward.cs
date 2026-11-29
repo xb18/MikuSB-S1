@@ -67,8 +67,11 @@ public class ThrowGameGetLevelReward : IHouseFuncHandler
 			["Level"] = requested,
 			["nLevel"] = requested,
 			["bReceived"] = true,
-			["tbRewards"] = granted,
-			["tbReward"] = ((granted.Count != 1) ? new JsonArray() : granted[0]?.DeepClone())
+			["tbRewards"] = granted.DeepClone(),
+			// 2026-11-28 修（同 GetMassageLevelReward）：客户端领奖弹窗是
+			// Item.Gain(tbReward)，入参必须是「行数组」；只塞单行 [g,d,p,l,n]
+			// 会被当成 5 件道具，弹窗只剩空格子。这里恒发全部行。
+			["tbReward"] = granted.DeepClone()
 		};
 		await CallGSRouter.SendScript(connection, "House_Request", HouseRequestScript.Success(rsp), sync);
 	}

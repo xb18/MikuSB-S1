@@ -170,7 +170,7 @@ public class HouseGiveGift : IHouseFuncHandler
 		HouseFavor.AddFavorFields(response, preLevel, newLevel, favorAdded);
 		HouseFavor.AddHouseFavorFields(response, housePreLevel, houseNewLevel, houseFavorAdded);
 		TaskEventService.OnFavorChanged(connection.Player);
-		TaskEventService.RefreshSnapshot(connection.Player, 121, 122, 123, 124);
+		TaskEventService.RefreshSnapshot(connection.Player, sync, 121, 122, 123, 124);
 		await CallGSRouter.SendScript(connection, "House_Request", response.ToJsonString(), sync);
 	}
 

@@ -60,6 +60,10 @@ internal static class ChapterVigor
 			sync.Core[2u] = player.Data.Vigor;
 			sync.Core[4u] = player.Attributes.GetValue(9900u, 1u);
 		}
+		// 第 600 节：作战（进关）与速战（扫荡）共用这里扣体力，按官服口径 1 体力 = 6 好感，
+		// 由编队里的少女平分。放在扣费成功之后，体力不足/请求被拒时不会白给好感；
+		// 也必须放在下面那次 SaveDatabaseType 之前 —— 好感只是内存里的 Attrs，不跟着一起落库就会丢。
+		await BattleFavor.AwardByVigor(connection, player, cost, sync);
 		DatabaseHelper.SaveDatabaseType(player.Data);
 		Log.Info($"uid={player.Uid} {responseApi} cost={cost} vigor={player.Data.Vigor}/{VigorRecovery.MaxOf(player)}");
 		return true;

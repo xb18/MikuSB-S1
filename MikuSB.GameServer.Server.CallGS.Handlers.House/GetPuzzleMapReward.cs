@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using MikuSB.Database;
+using MikuSB.GameServer.Game.Activity;
 using MikuSB.GameServer.Game.Player;
 using MikuSB.GameServer.Server.CallGS.Handlers.Shop;
 using MikuSB.Proto;
@@ -30,6 +31,7 @@ public class GetPuzzleMapReward : IHouseFuncHandler
 		List<DormPuzzleService.MapRow> maps = DormPuzzleService.LoadMaps();
 		DormPuzzleService.MapRow map = maps.FirstOrDefault((DormPuzzleService.MapRow x) => x.MapId == mapId);
 		List<int[]> reward = new List<int[]>();
+		bool cleared = false;
 		if (map != null)
 		{
 			reward.AddRange(map.PercentReward);
@@ -37,6 +39,7 @@ public class GetPuzzleMapReward : IHouseFuncHandler
 			if (jsonNode is JsonArray state && state.Count > 0)
 			{
 				reward.AddRange(map.CompleteReward);
+				cleared = true;
 			}
 		}
 		NtfSyncPlayer sync = new NtfSyncPlayer();
@@ -54,6 +57,13 @@ public class GetPuzzleMapReward : IHouseFuncHandler
 		await HouseAttr.SetAsync(connection, DormPuzzleRequests.MapIdSid, (refresh > 1) ? 1u : 0u, sync);
 		player.SetStrAttr(101u, DormPuzzleRequests.MapStateSid, "[]");
 		sync.CustomStr[player.ToPackedAttrKey(101u, DormPuzzleRequests.MapStateSid)] = "[]";
+		// 第 608 节：只有「通关领完成奖励」（MapState 非空）才算完成一次信源研析。
+		// 第 607 节原来无条件累加，导致每次领百分比奖励都 +1；且没传 sync，
+		// 服务端改成 1/1 后客户端面板仍是 0/1（要重登才刷新），用户看到的就是「无法完成」。
+		if (cleared)
+		{
+			ActivityQuestService.AddScoped(player, 118, 1, sync);
+		}
 		DatabaseHelper.SaveDatabaseType(player.Data);
 		await CallGSRouter.SendScript(connection, "House_Request", new JsonObject
 		{

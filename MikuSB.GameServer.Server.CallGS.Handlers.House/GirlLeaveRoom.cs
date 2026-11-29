@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
+using MikuSB.GameServer.Game.Activity;
 using MikuSB.Proto;
 
 namespace MikuSB.GameServer.Server.CallGS.Handlers.House;
@@ -19,6 +20,8 @@ public class GirlLeaveRoom : IHouseFuncHandler
 			{
 				await HouseAttr.ClearGirlSlotsAsync(connection, girlId, sync);
 				await HouseAttr.SetAsync(connection, HouseAttr.GirlRoomNumSid(girlId), 100u, sync);
+				// 第 607 节：退寝后刷新活动任务的入住人数（只升不降，不会让已完成的退回）。
+				ActivityQuestService.Refresh(connection.Player, sync, 123);
 			}
 			await CallGSRouter.SendScript(connection, "House_Request", HouseRequestScript.Synthesize(root), sync);
 		}

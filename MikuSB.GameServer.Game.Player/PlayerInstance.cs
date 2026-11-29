@@ -501,8 +501,10 @@ public class PlayerInstance(PlayerGameData data)
 		}
 		if (moneyType == 4)
 		{
-			// 体力加值按 levels.json 的 MaxVigor 封顶（第 180 节）
-			Data.Vigor = VigorRecovery.AddCapped(this, amount);
+			// 体力加值按 levels.json 的 MaxVigor 封顶（第 180 节）。
+			// allowVigorOverflow = true 时不封顶（第 229 节数据金买体力的口径）：
+			// 巴德尔试剂在体力已满时使用，允许 240 → 300，否则只能拒绝，客户端还会一直等同步。
+			Data.Vigor = allowVigorOverflow ? (uint)((ulong)Data.Vigor + amount) : VigorRecovery.AddCapped(this, amount);
 			sync.Core[2u] = Data.Vigor;
 			sync.Core[4u] = Attributes.GetValue(9900u, 1u);
 			return;
