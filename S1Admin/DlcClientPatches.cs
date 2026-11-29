@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -3368,57 +3370,440 @@ mikuRbKeepIdxInst()";
 		}
 	}
 
-	private static string ToolsScriptDir()
+	/// <summary>
+	/// 第 595 节：必须存在这些脚本才算「这确实是补丁目录」。
+	/// 只用「目录存在」判断会误认：别人机器上也可能有一个同名但没内容的 D:\DSH\.tools。
+	/// </summary>
+	private static readonly string[] CoreScripts = new string[]
 	{
-		// 第 591 节：这一批脚本是在客户端进程里 dofile 的，找不到就是 pcall 静默失败。
-		// 原来只有「包目录\工具\bp」和「D:\DSH\.tools」两个来源，于是：
-		//   · 只替换 MikuGameServer.dll 的升级方式（旧包装没有 工具\bp）→ 整批补丁消失；
-		//   · 包解到带中文的目录 → Lua 的 dofile 按 ANSI 解释 UTF-8 路径也可能打不开。
-		// 现在改成：开发机仍用 D:\DSH\.tools；其它机器用 BpScripts 内嵌落地出来的
-		// ASCII 目录（%LOCALAPPDATA%\MikuSB\bp），与包放哪、有没有 工具\bp 都无关。
+		"bppvp.lua",
+		"bpbossinfo.lua",
+		"bpnum.lua",
+		"bpweap.lua",
+		"bpdlc.lua"
+	};
+
+	private static int CountLua(string dir)
+	{
 		try
 		{
-			// MIKU_BP_FORCE_CACHE=1：强制走内嵌落地目录，用来在本机复现「别人机器没有
-			// D:\DSH\.tools」的场景，验证 精神拟境 那几个补丁在缓存目录下也能装上。
-			bool forceCache = string.Equals(Environment.GetEnvironmentVariable("MIKU_BP_FORCE_CACHE"), "1", StringComparison.Ordinal);
-			if (!forceCache && Directory.Exists("D:\\DSH\\.tools"))
+			if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
 			{
-				return "D:/DSH/.tools";
+				return Directory.GetFiles(dir, "*.lua").Length;
 			}
 		}
 		catch
 		{
 		}
+		return 0;
+	}
+
+	private static bool HasCoreScripts(string dir)
+	{
 		try
 		{
-			string? cached = BpScripts.Ensure();
-			if (!string.IsNullOrEmpty(cached))
+			if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir))
 			{
-				return cached;
+				return false;
 			}
-		}
-		catch
-		{
-		}
-		try
-		{
-			string[] candidates = new string[]
+			foreach (string name in CoreScripts)
 			{
-				Path.Combine(AppContext.BaseDirectory, "工具", "bp"),
-				Path.Combine(Directory.GetCurrentDirectory(), "工具", "bp")
-			};
-			foreach (string dir in candidates)
-			{
-				if (!string.IsNullOrEmpty(dir) && Directory.Exists(dir))
+				if (!File.Exists(Path.Combine(dir, name)))
 				{
-					return dir.Replace('\\', '/').TrimEnd('/');
+					return false;
+				}
+			}
+			return true;
+		}
+		catch
+		{
+			return false;
+		}
+	}
+
+	/// <summary>把缺失的核心脚本列出来，日志里好断案（都齐了返回空串）。</summary>
+	private static string MissingCore(string dir)
+	{
+		List<string> list = new List<string>();
+		try
+		{
+			foreach (string name in CoreScripts)
+			{
+				if (!File.Exists(Path.Combine(dir, name)))
+				{
+					list.Add(name);
 				}
 			}
 		}
 		catch
 		{
 		}
-		return "工具/bp";
+		return string.Join(",", list);
+	}
+
+	private static string Norm(string dir)
+	{
+		return dir.Replace('\\', '/').TrimEnd('/');
+	}
+
+	/// <summary>本次 ToolsScriptDir 对路径做了什么处理：native / short / mirror / unsafe。</summary>
+	private static string ClientDirHow = "native";
+
+	private static string ToolsScriptDir()
+	{
+		string source;
+		return ClientSafeDir(ResolvePatchDir(out source));
+	}
+
+	private static bool IsAsciiPath(string s)
+	{
+		foreach (char c in s)
+		{
+			if (c < ' ' || c > '~')
+			{
+				return false;
+			}
+		}
+		return true;
+	}
+
+	[DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+	private static extern uint GetShortPathName(string longPath, StringBuilder shortPath, uint bufferLength);
+
+	private static string? TryShortPath(string dir)
+	{
+		try
+		{
+			StringBuilder sb = new StringBuilder(1024);
+			uint n = GetShortPathName(dir.Replace('/', '\\'), sb, (uint)sb.Capacity);
+			if (n > 0 && n < sb.Capacity)
+			{
+				string s = sb.ToString();
+				if (!string.Equals(s, dir, StringComparison.OrdinalIgnoreCase))
+				{
+					return Norm(s);
+				}
+			}
+		}
+		catch
+		{
+		}
+		return null;
+	}
+
+	/// <summary>跨进程稳定的哈希（string.GetHashCode 每进程随机，不能用来命名目录）。</summary>
+	private static uint Fnv1a(string s)
+	{
+		uint h = 2166136261u;
+		foreach (char c in s)
+		{
+			h ^= (byte)(c & 0xFF);
+			h *= 16777619u;
+			h ^= (byte)(c >> 8);
+			h *= 16777619u;
+		}
+		return h;
+	}
+
+	private static List<string> MirrorRoots()
+	{
+		List<string> list = new List<string>();
+		try
+		{
+			string? pd = Environment.GetEnvironmentVariable("ProgramData");
+			if (!string.IsNullOrEmpty(pd))
+			{
+				list.Add(Path.Combine(pd, "MikuSB"));
+			}
+		}
+		catch
+		{
+		}
+		try
+		{
+			string la = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+			if (!string.IsNullOrEmpty(la))
+			{
+				list.Add(Path.Combine(la, "MikuSB"));
+			}
+		}
+		catch
+		{
+		}
+		try
+		{
+			list.Add(Path.Combine(Path.GetTempPath(), "MikuSB"));
+		}
+		catch
+		{
+		}
+		return list;
+	}
+
+	/// <summary>把 src 下的 *.lua 增量镜像到 dst；内容对得上返回 true。</summary>
+	private static bool MirrorScripts(string src, string dst)
+	{
+		try
+		{
+			if (!Directory.Exists(src))
+			{
+				return false;
+			}
+			Directory.CreateDirectory(dst);
+			HashSet<string> keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+			foreach (string f in Directory.GetFiles(src, "*.lua"))
+			{
+				string name = Path.GetFileName(f);
+				keep.Add(name);
+				string to = Path.Combine(dst, name);
+				bool need = true;
+				try
+				{
+					FileInfo fi = new FileInfo(f);
+					if (File.Exists(to))
+					{
+						FileInfo ti = new FileInfo(to);
+						need = ti.Length != fi.Length || fi.LastWriteTimeUtc > ti.LastWriteTimeUtc.AddSeconds(1.0);
+					}
+				}
+				catch
+				{
+				}
+				if (need)
+				{
+					try
+					{
+						File.Copy(f, to, overwrite: true);
+					}
+					catch
+					{
+					}
+				}
+			}
+			try
+			{
+				foreach (string f in Directory.GetFiles(dst, "*.lua"))
+				{
+					if (!keep.Contains(Path.GetFileName(f)))
+					{
+						File.Delete(f);
+					}
+				}
+				File.WriteAllText(Path.Combine(dst, "_src.txt"), Norm(src) + "\r\n" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "\r\n");
+			}
+			catch
+			{
+			}
+			return CountLua(dst) > 0;
+		}
+		catch
+		{
+			return false;
+		}
+	}
+
+	/// <summary>
+	/// 第 621 节：客户端 Lua 的 io.open 打不开含中文的路径。
+	///
+	/// 起因：整合包把脚本放在 &lt;包&gt;\工具\bp，"工具" 两个汉字以 UTF-8 字节传给客户端 Lua，
+	/// 而 Windows 上 Lua 的 io.open 走 C 运行时的 ANSI(GBK) fopen，字节对不上 → ENOENT。
+	/// 症状特别好认：bp 目录里 18 个 lua 全在，客户端 load.txt 却逐条 FAIL
+	/// "No such file or directory"，连 load.txt 自己都写不进那个目录（只能落到 %TEMP%），
+	/// 于是整包补丁从未生效——卡 3 秒只是最显眼的一个。
+	/// 我这边一直没暴露，是因为开发机走 D:\DSH\.tools（纯 ASCII）。
+	///
+	/// 对策：只换「客户端可见」的路径，服务端读文件、判完整性仍用原目录。
+	///   1) 本来就是纯 ASCII → 原样用，零开销；
+	///   2) 磁盘还开着 8.3 短名 → 用短名（D 盘默认已禁用，所以不能只靠这条）；
+	///   3) 都不行 → 把 *.lua 镜像到 %ProgramData%\MikuSB\bp-&lt;哈希&gt;（退 LOCALAPPDATA、TEMP），
+	///      目录里写 _src.txt 记原路径，按大小+时间戳增量同步。
+	/// </summary>
+	private static string ClientSafeDir(string dir)
+	{
+		ClientDirHow = "native";
+		if (string.IsNullOrEmpty(dir))
+		{
+			return dir;
+		}
+		if (IsAsciiPath(dir))
+		{
+			return dir;
+		}
+		string? shortPath = TryShortPath(dir);
+		if (shortPath != null && IsAsciiPath(shortPath) && HasCoreScripts(shortPath))
+		{
+			ClientDirHow = "short";
+			return shortPath;
+		}
+		string key = Fnv1a(Norm(dir)).ToString("x8", CultureInfo.InvariantCulture);
+		foreach (string root in MirrorRoots())
+		{
+			if (!IsAsciiPath(root))
+			{
+				continue;
+			}
+			string dst = Path.Combine(root, "bp-" + key);
+			if (MirrorScripts(dir, dst))
+			{
+				ClientDirHow = "mirror:" + dst;
+				return Norm(dst);
+			}
+		}
+		ClientDirHow = "unsafe";
+		return dir;
+	}
+
+	/// <summary>
+	/// 第 595 节：补丁脚本目录的选择，改成「按内容认目录」。
+	///
+	/// 起因：D:\DSH\.tools 是我开发机上的临时脚本目录，原来无条件排第一。别人机器上
+	/// 恰好也有这个同名目录（内容不是这 16 个 lua，可能是别的东西），于是 dofile 全部
+	/// 打不开、异常被 pcall 吞掉，症状就是「精神拟境角色锁定 / boss 词条空白」，而且
+	/// 服务端一行日志都没有。第 591 节的内嵌方案只是把这个问题绕过去了，没解决。
+	///
+	/// 现在按下面的顺序，每一步都要求「内容对得上」，不再只看路径存不存在：
+	///   1) MIKU_BP_SCRIPT_DIR 环境变量显式指定 —— 排查时可以直接钉死目录；
+	///   2) 开发机 D:\DSH\.tools，但必须带 _dev.txt 标记（我手动放，别人不会有），
+	///      且 MIKU_BP_FORCE_CACHE != 1；
+	///   3) &lt;包目录&gt;\工具\bp（exe 所在目录，再退当前工作目录），要求核心脚本齐全；
+	///   4) 没有标记但目录里确实有核心脚本的老开发目录，也认；
+	///   5) 什么都没有才退回 "工具/bp" 占位。
+	/// MIKU_BP_FORCE_CACHE=1 继续有效，含义变成「一律无视开发目录」，兼容上一版给别人的修法。
+	/// </summary>
+	private static string ResolvePatchDir(out string source)
+	{
+		source = "fallback";
+		bool forceCache = false;
+		try
+		{
+			forceCache = string.Equals(Environment.GetEnvironmentVariable("MIKU_BP_FORCE_CACHE"), "1", StringComparison.Ordinal);
+		}
+		catch
+		{
+		}
+
+		// 1) 显式指定
+		try
+		{
+			string? env = Environment.GetEnvironmentVariable("MIKU_BP_SCRIPT_DIR");
+			if (!string.IsNullOrEmpty(env) && Directory.Exists(env))
+			{
+				source = "env";
+				return Norm(env);
+			}
+		}
+		catch
+		{
+		}
+
+		const string DevDir = "D:\\DSH\\.tools";
+		bool devMarked = false;
+		try
+		{
+			devMarked = !forceCache && File.Exists(Path.Combine(DevDir, "_dev.txt"));
+		}
+		catch
+		{
+		}
+
+		// 2) 开发机（带标记）
+		if (devMarked)
+		{
+			source = "dev";
+			return "D:/DSH/.tools";
+		}
+
+		// 3) 包内 GongJu\bp（第 624 节从 工具 改名，纯 ASCII；老包仍是 工具，一并回落）
+		try
+		{
+			string[] candidates = new string[]
+			{
+				Path.Combine(AppContext.BaseDirectory, ToolDir.NewName, "bp"),
+				Path.Combine(AppContext.BaseDirectory, ToolDir.OldName, "bp"),
+				Path.Combine(Directory.GetCurrentDirectory(), ToolDir.NewName, "bp"),
+				Path.Combine(Directory.GetCurrentDirectory(), ToolDir.OldName, "bp")
+			};
+			foreach (string dir in candidates)
+			{
+				if (HasCoreScripts(dir))
+				{
+					source = "package";
+					return Norm(dir);
+				}
+			}
+			// 4) 老开发机：没有 _dev.txt 但内容确实是这堆脚本
+			if (!forceCache && HasCoreScripts(DevDir))
+			{
+				source = "dev-legacy";
+				return "D:/DSH/.tools";
+			}
+			// 5) 目录在但不完整：仍然用它，日志里会写清楚缺哪几个
+			foreach (string dir in candidates)
+			{
+				if (CountLua(dir) > 0)
+				{
+					source = "package-partial";
+					return Norm(dir);
+				}
+			}
+			if (!forceCache && CountLua(DevDir) > 0)
+			{
+				source = "dev-partial";
+				return "D:/DSH/.tools";
+			}
+		}
+		catch
+		{
+		}
+		return ToolDir.NewName + "/bp";
+	}
+
+	/// <summary>
+	/// 第 594 节：开服时把「补丁脚本目录 + 来源 + 找到几个 lua + 缺哪几个」写进
+	/// Config\Logs\dlcpatches.log，控制台只打一行纯 ASCII。
+	/// 别人报「还是锁定」时，先看这一行就能判断是包不完整、目录认错，还是别的问题。
+	/// </summary>
+	public static void ReportPatchDir()
+	{
+		try
+		{
+			string source;
+			string dir = ResolvePatchDir(out source);
+			string full = dir;
+			try
+			{
+				if (!Path.IsPathRooted(dir))
+				{
+					full = Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), dir));
+				}
+			}
+			catch
+			{
+			}
+			int count = CountLua(full);
+			string missing = MissingCore(full);
+			string clientDir = ClientSafeDir(dir);
+			string how = ClientDirHow;
+			Log("补丁脚本目录 " + dir + "（来源 " + source + "，" + count + " 个 lua"
+				+ (string.IsNullOrEmpty(missing) ? "，核心脚本齐全" : "，缺少 " + missing) + "）");
+			if (!string.Equals(clientDir, dir, StringComparison.OrdinalIgnoreCase))
+			{
+				Log("客户端可见目录 " + clientDir + "（" + how
+					+ "：原路径含非 ASCII 字符，客户端 Lua 的 io.open 打不开，故镜像一份 ASCII 路径）");
+			}
+			try
+			{
+				Console.WriteLine("[bp] scripts=" + count + " src=" + source
+					+ (string.Equals(clientDir, dir, StringComparison.OrdinalIgnoreCase) ? "" : " client=" + how)
+					+ (string.IsNullOrEmpty(missing) ? "" : " missing=" + missing));
+			}
+			catch
+			{
+			}
+		}
+		catch
+		{
+		}
 	}
 
 	private static List<(string Name, string Lua)> Build(long floor, uint eraId, uint rawEra)

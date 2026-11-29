@@ -265,19 +265,31 @@ public static class DlcMainEntry
 		// 现在改成：不节流、只要不是全部 Collapsed 就无条件收；并且和 BuildFix 对称，
 		// 同时钩 UI.Open / UI.Close / umg_main.RefreshBtnState，客户端每次重刷后都会再收一次。
 		// 外层套 pcall，失败时把错误写进 Config/Logs 便于下次定位。
+		//
+		// 第 520 节（2026-11-22 23:10）：反汇编 ShowBtnDlc 发现这个客户端（3.6.0）的
+		// 入口控件是 Image_48/ImgLock，预告条是 BtnPreview（conf.sPreview 非空时
+		// SetVisibleOrCollapsed(BtnPreview, CheckShowPreview())），倒计时在 TipTime、
+		// 文案在 TextBlock_82 —— 老的四控件列表只收 BtnDLC 一族，BtnPreview 漏收，
+		// 游戏默认模式下「自在跨日还」预告条因此常驻主界面。补全收起名单（见下方 DM_BTNS）。
+		//
+		// 第 605 节（2026-11-29 12:30）：这份脚本从第 520 节起就没再成功执行过一次。
+		// 520 节给脚本体内加了几行 C# 风格的 // 注释，而 BuildHide 结尾会把脚本按行
+		// Trim 后 Join(" ") 压成一行 —— Lua 里 // 是整除运算符，整段立刻语法错误，
+		// DumpAndCall 又是 if fn then fn() end，语法错误时 fn 为 nil，静默跳过，服务端
+		// 只看到「已下发」，客户端一行都没跑（_dlchide.log 停在 11-22 23:07）。
+		// 后果：12:05 下发的 BuildFix 钩子永远剥不掉、bMikuDlcWantShow 永远停在 true，
+		// 点任意按钮触发 UI.Open，BuildFix 的 dmShow 就把入口重新显示出来 —— 这就是
+		// 「切到默认 / 1~4 期，点一下其他功能按钮，战斗左边活动入口又跳出来」。
+		// 规矩：BuildFix / BuildHide 的脚本体里禁止出现 // 与 --，注释一律写在 C# 层；
+		// 换行用 string.char(10)，不要写 [[\n]]（那是反斜杠加 n 两个字面字符）。
 		string script = """
 local okAll, errAll = pcall(function()
 _G.bMikuDlcWantShow = false
 _G.bMikuHideEntry = true
 local LOG = [[D:/DSH/.tools/_dlchide.log]]
-local function dmMark(s) local f = io.open(LOG, [[a]]) if f then f:write(os.date([[%H:%M:%S]]) .. [[ ]] .. s .. [[\n]]) f:close() end end
+local function dmMark(s) local f = io.open(LOG, [[a]]) if f then f:write(os.date([[%H:%M:%S]]) .. [[ ]] .. s .. string.char(10)) f:close() end end
 dmMark([[BEGIN era=ERAID]])
 local function dmFindMain() if type(UI) ~= [[table]] then return nil end local m for _,w in pairs(UI.tbWidget or {}) do if type(w) == [[table]] and tostring(w.sName) == [[main]] then m = w end end return m end
-// 第 520 节（2026-11-22 23:10）：反汇编 ShowBtnDlc 发现这个客户端（3.6.0）的
-// 入口控件是 Image_48/ImgLock，预告条是 BtnPreview（conf.sPreview 非空时
-// SetVisibleOrCollapsed(BtnPreview, CheckShowPreview())），倒计时在 TipTime、
-// 文案在 TextBlock_82 —— 老的四控件列表只收 BtnDLC 一族，BtnPreview 漏收，
-// 游戏默认模式下「自在跨日还」预告条因此常驻主界面。补全收起名单。
 local DM_BTNS = { [[BlankDLC]], [[BtnDLC]], [[NewDLC]], [[DLCLock]], [[Image_48]], [[ImgLock]], [[BtnPreview]], [[TipTime]], [[TextBlock_82]] }
 local function dmGetMain() local m = _G.__dmMain if type(m) ~= [[table]] or m.BtnDLC == nil then m = dmFindMain() _G.__dmMain = m end return m end
 local function dmAllCollapsed(m)
@@ -379,7 +391,12 @@ end
 		// 以前写死 loadstring(s)，拿不到函数就静默跳过 —— 整套 BuildFix / BuildHide
 		// 在本机从没执行过（_G.__DMV 一直 nil、_dlchide.log 无新记录）。
 		// 改成 (loadstring or load)(s)：两个名字都试，谁都行。
-		return "pcall(function() local f = io.open([[" + path + "]], [[r]]) if f == nil then return end local s = f:read([[*a]]) f:close() local ld = loadstring or load if type(ld) ~= [[function]] then return end local fn = ld(s) if fn then fn() end end)";
+		// 第 605 节（2026-11-29 12:35）：外壳补一层语法错误回执。
+		// 老写法是 `local fn = ld(s) if fn then fn() end` —— 脚本一旦有语法错误，
+		// ld 返回 nil，整段静默跳过，服务端只看到「已下发」，客户端一行都没跑。
+		// 第 520 节的 // 注释事故就是这么被藏了七天。现在 ld 拿不到函数就把错误名
+		// 追加到 D:/DSH/.tools/_luaerr.log，下次谁再写坏脚本一眼就能看见。
+		return "pcall(function() local f = io.open([[" + path + "]], [[r]]) if f == nil then return end local s = f:read([[*a]]) f:close() local ld = loadstring or load if type(ld) ~= [[function]] then return end local fn, err = ld(s) if fn == nil then local e = io.open([[D:/DSH/.tools/_luaerr.log]], [[a]]) if e then e:write(os.date([[%H:%M:%S]]) .. [[ ]] .. [[" + name + "]] .. [[ ]] .. tostring(err) .. string.char(10)) e:close() end return end fn() end)";
 	}
 
 	private static void Send(Connection conn, string lua)

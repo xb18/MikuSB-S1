@@ -136,7 +136,8 @@ public static class HudEntrySwitch
 
 	/// <summary>
 	/// 与 DlcClientPatches.ToolsScriptDir 同一套候选顺序：
-	/// ① 服务端目录\工具\bp（整合包布局）；② 当前目录\工具\bp；③ 本机开发目录。
+	/// ① 服务端目录\GongJu\bp（第 624 节改名，纯 ASCII）；② 老包 工具\bp；
+	/// ③ 当前目录下同样两个名字；④ 本机开发目录。
 	/// </summary>
 	private static string ToolsScriptDir()
 	{
@@ -144,8 +145,10 @@ public static class HudEntrySwitch
 		{
 			string[] candidates = new string[]
 			{
-				Path.Combine(AppContext.BaseDirectory, "工具", "bp"),
-				Path.Combine(Directory.GetCurrentDirectory(), "工具", "bp"),
+				Path.Combine(AppContext.BaseDirectory, ToolDir.NewName, "bp"),
+				Path.Combine(AppContext.BaseDirectory, ToolDir.OldName, "bp"),
+				Path.Combine(Directory.GetCurrentDirectory(), ToolDir.NewName, "bp"),
+				Path.Combine(Directory.GetCurrentDirectory(), ToolDir.OldName, "bp"),
 				"D:\\DSH\\.tools"
 			};
 			foreach (string dir in candidates)
@@ -159,6 +162,6 @@ public static class HudEntrySwitch
 		catch
 		{
 		}
-		return "工具/bp";
+		return ToolDir.NewName + "/bp";
 	}
 }

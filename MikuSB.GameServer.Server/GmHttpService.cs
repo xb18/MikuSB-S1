@@ -29,6 +29,15 @@ public static class GmHttpService
 			}
 			_started = true;
 		}
+		// 第 594 节：开服时打一行「补丁脚本目录 + 几个 lua」，用来判断包里的 工具\bp
+		// 有没有带上；第 591 节的内嵌落地（BpScripts）已撤销，回到外部脚本方案。
+		try
+		{
+			DlcClientPatches.ReportPatchDir();
+		}
+		catch
+		{
+		}
 		ConsoleHost.Start();
 		EraGacha.Start();
 		// 体力每 5 分钟恢复 1 点，上限读 levels.json 的 MaxVigor（第 180 节）

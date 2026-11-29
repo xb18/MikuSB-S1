@@ -173,8 +173,8 @@ public static class EraGacha
 
 	private static string BuildSignature()
 	{
-		string value2 = StampOf(Path.Combine(GameDir(), "工具", "卡池版本表.json"));
-		string value3 = StampOf(Path.Combine(GameDir(), "工具", "版本卡池固定表.json"));
+		string value2 = StampOf(ToolDir.FindFile(GameDir(), "卡池版本表.json"));
+		string value3 = StampOf(ToolDir.FindFile(GameDir(), "版本卡池固定表.json"));
 		// 默认模式单独一个签名头，否则会和上一期算出的签名相同而不重推。
 		if (DefaultMode())
 		{
@@ -265,7 +265,7 @@ public static class EraGacha
 	private static List<EraInfo> LoadVersionTable()
 	{
 		List<EraInfo> list = new List<EraInfo>();
-		string path = Path.Combine(GameDir(), "工具", "卡池版本表.json");
+		string path = ToolDir.FindFile(GameDir(), "卡池版本表.json");
 		if (!File.Exists(path))
 		{
 			return list;
@@ -317,7 +317,7 @@ public static class EraGacha
 	private static List<PoolInfo>? LoadFixedPools(int dlc, out string title)
 	{
 		title = "";
-		string path = Path.Combine(GameDir(), "工具", "版本卡池固定表.json");
+		string path = ToolDir.FindFile(GameDir(), "版本卡池固定表.json");
 		if (!File.Exists(path))
 		{
 			return null;
@@ -462,6 +462,11 @@ public static class EraGacha
 			Send(conn, "if Gacha and Gacha.tbGacha and _G.MikuPoolBak then for id,b in pairs(_G.MikuPoolBak) do local c=Gacha.tbGacha[id] if c and c.tbPoolTime then c.tbPoolTime[1]=b[1] c.tbPoolTime[2]=b[2] end end end");
 			string text = string.Join(",", list2.Select((PoolInfo p) => p.Id));
 			Send(conn, "_G.GIDS={" + text + "} print(#GIDS)");
+			// 第 592 节：不属于本期的池一律把时间窗收回 2020（= 已过期）。
+			// 只设本期池的窗口是不够的：上一期注入过的池会一直留在有效期里，
+			// 一旦两期撞上同一个 nIndex（182 振翼掠海 / 188 跃动裙语 都是 375），
+			// 界面列表里就会先命中旧池，看着像「卡池没更新」。常驻三池 1/2/3 保留。
+			Send(conn, "if Gacha and Gacha.tbGacha and type(_G.GIDS)==[[table]] then local keep={} for i=1,#GIDS do keep[GIDS[i]]=true end for id,c in pairs(Gacha.tbGacha) do local pt=c and c.tbPoolTime if type(pt)==[[table]] and pt[1] and pt[2] and id~=1 and id~=2 and id~=3 and not keep[id] then pt[1]=202001010000 pt[2]=202001020000 end end end");
 			Send(conn, "if Gacha and Gacha.tbGacha then for i=1,#GIDS do local c=Gacha.tbGacha[GIDS[i]] " + $"if c then c.tbPoolTime[1]={value2} c.tbPoolTime[2]={value3} end end end");
 		}
 		List<Group> list3 = BuildGroups(list2);
