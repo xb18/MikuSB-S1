@@ -9,6 +9,7 @@
   --ok: #4ade80;
   --warn: #fbbf24;
   --err: #f87171;
+  --deep-green: #2f9e44;   /* 活动代币合集标题（2026-12-01） */
 }
 
 * { box-sizing: border-box; }
@@ -81,6 +82,27 @@ code, .mono, pre, input, textarea {
 h2 { font-size: 16px; margin: 0 0 12px; font-weight: 600; }
 h3 { font-size: 13.5px; margin: 18px 0 8px; color: var(--muted); font-weight: 600; }
 
+/* 可用指令表：标题 + 展开按钮同一行，表格默认收起（2026-12-01）。
+   原来这里还有一行「表中省略 N 条」的注释，已按用户要求去掉。 */
+.cmd-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-start;   /* 按钮紧跟标题右边，不推到行末 */
+  gap: 8px;
+  margin: 18px 0 8px;
+}
+.cmd-head .cmd-title { margin: 0; }
+.cmd-toggle {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.cmd-body { display: none; }
+.cmd-body.is-open { display: block; }
+
+/* 活动代币合集标题：改成和「后勤发放」同一套居中分隔带，只是颜色走深绿
+   （2026-12-01，用户要求居中 + 深绿）。深绿在 #0f1116 上还能读，别再往暗里调。 */
+.quick-divider-token span { color: var(--deep-green); }
+
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -143,6 +165,13 @@ tbody tr:hover { background: var(--panel-2); }
   align-items: center;
   margin-bottom: 12px;
   flex-wrap: wrap;
+}
+
+/* 控制台命令区（快捷命令 / 执行 / 清空输出 / 多行输入框）：
+   前面紧跟「后勤发放」的整段说明，默认只靠 p 的 14px 下边距，看着像是贴在后勤那一栏里。
+   这里单独再顶开 36px，把它拉成一个独立区块（2026-12-01）。 */
+.toolbar.console-toolbar {
+  margin-top: 36px;
 }
 
 input, textarea, select, button {
@@ -234,6 +263,22 @@ button.small { padding: 3px 9px; font-size: 12px; }
 .quick-grid-dorm { margin-bottom: 8px; }
 .quick-btn-dorm { border-left: 3px solid var(--warn); background: var(--panel-2); }
 .quick-btn-dorm:hover { background: var(--panel); }
+
+/* 后勤发放一栏（2026-12-01 追加）：标题改成和上面几栏一样的居中分隔带（两侧细线 + 居中标题），
+   颜色用主题蓝 accent —— 这一栏是「发放」不是删除，不跟清理那栏的红色混。 */
+.quick-divider-logi span { color: var(--accent); }
+
+/* 新星开拓一栏的标题色（2026-12-01 起用它；原来这栏是默认灰，
+   而 clean 那栏误用了 accent 蓝，两边对调后归位）。 */
+.quick-divider-accent span { color: var(--accent); }
+
+/* 清理专属一栏（2026-11-29 追加）：删除类操作，描边与标题用危险色，
+   和上面的蓝 / 绿 / 琥珀三栏区分开，提醒这一栏点下去会真的删存档里的东西。 */
+.quick-divider-clean span { color: var(--err); }
+.quick-grid-clean { margin-bottom: 8px; }
+.quick-btn-clean { border-left: 3px solid var(--err); background: var(--panel-2); }
+.quick-btn-clean:hover { border-color: var(--err); background: var(--panel); }
+.quick-btn-clean .quick-cmd { color: var(--err); }
 
 textarea { width: 100%; min-height: 74px; resize: vertical; }
 
@@ -560,3 +605,14 @@ button.chip { font-size: 12px; padding: 4px 9px; }
 .notice-card button {
   min-width: 132px;
 }
+
+/* 第 585 节：主界面入口开关。关掉时整块转灰、状态行用告警色，一眼能看出当前是「已隐藏」。 */
+.quick-btn.hud-off { background: var(--panel-2); border-style: dashed; }
+.quick-btn.hud-off .quick-label { color: var(--muted); }
+.quick-btn.hud-off .quick-cmd { color: var(--warn); }
+
+/* 后勤词条直改面板（2026-11-30） */
+.logi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 10px 0; }
+.logi-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.logi-grid select { width: 100%; }
+.quick-row select.logi-card { min-width: 300px; max-width: 560px; width: auto; }

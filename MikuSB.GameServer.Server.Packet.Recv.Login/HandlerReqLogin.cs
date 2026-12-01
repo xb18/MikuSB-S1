@@ -283,6 +283,13 @@ public class HandlerReqLogin : Handler
 					{
 						donoChanged = true;
 					}
+					// 第 631 节：已经通关过的关卡，把 level_reward.json 的 CardUnlock 补写进属性 154。
+					// 少了这一步，除初始 1~12 号卡外全部锁着，流派页只剩第一个流派能点（「该流派未解锁」）。
+					// 用 152/8 做一次性标记，与潜质点的 152/9 分开。
+					if (MikuSB.GameServer.Server.CallGS.Handlers.DreamCard.DreamCardLevelRewardTable.BackfillLevelCards(connection.Player, null) > 0)
+					{
+						donoChanged = true;
+					}
 					// 第 497 节：新星开拓蓝图岛任务（属性组 163）的引导占位条目（100 号）
 					// 置成「已领」，否则主线 101 前置不成立，蓝图岛任务列表整页为空。
 					// 第 502 节：包含引导占位（497）与「建筑已建好」的 Type 2 主线任务补完成。

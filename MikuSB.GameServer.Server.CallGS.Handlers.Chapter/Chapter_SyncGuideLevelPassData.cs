@@ -33,6 +33,15 @@ public class Chapter_SyncGuideLevelPassData : ICallGSHandler
 					player.SetAttr(22u, levelId, passTime);
 					sync.Custom[player.ToPackedAttrKey(22u, levelId)] = passTime;
 					sync.Custom[player.ToShiftedAttrKey(22u, levelId)] = passTime;
+					// 第 638 节：这条同步只补通关时间（22）不补完成状态（21），
+					// 剧情关就一直缺「剧情完成位」256，章节面板进度差几格。
+					// 客户端本地有记录的剧情关在这里补一次，重登即可自愈。
+					if (ChapterLevelState.IsPlotLevel(levelId) && player.Attributes.GetValue(21u, levelId) != ChapterLevelState.PlotCompletedState)
+					{
+						player.SetAttr(21u, levelId, ChapterLevelState.PlotCompletedState);
+						sync.Custom[player.ToPackedAttrKey(21u, levelId)] = ChapterLevelState.PlotCompletedState;
+						sync.Custom[player.ToShiftedAttrKey(21u, levelId)] = ChapterLevelState.PlotCompletedState;
+					}
 				}
 			}
 			DatabaseHelper.SaveDatabaseType(player.Data);

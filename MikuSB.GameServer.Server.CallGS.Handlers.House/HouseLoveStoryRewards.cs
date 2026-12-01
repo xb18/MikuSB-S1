@@ -71,6 +71,44 @@ public static class HouseLoveStoryRewards
 		return rows;
 	}
 
+	/// <summary>
+	/// 第 629 节：列出全部好感剧情行（GirlId / Index / Level）。
+	/// 供 DormLoveStoryRead 的一次性迁移使用 —— GM 解锁了全部等级剧情，
+	/// 但玩家从没点开过，客户端的「未读」气泡就永远消不掉。
+	/// </summary>
+	internal static IReadOnlyList<(int GirlId, int Index, int Level)> ListRows()
+	{
+		List<(int, int, int)> list = new List<(int, int, int)>();
+		foreach (StoryRow row in LoadAll())
+		{
+			if (row.GirlId > 0 && row.Index >= 0 && row.Index <= 30)
+			{
+				list.Add((row.GirlId, row.Index, row.Level));
+			}
+		}
+		return list;
+	}
+
+	/// <summary>
+	/// 第 629 节：这条剧情「等级够了、可以看」——与 Claim 内部的等级判定保持一致。
+	/// 只给够等级的条目标已读，以后升好感新解锁的剧情照样会亮气泡。
+	/// </summary>
+	internal static bool CanRead(PlayerInstance player, int girlId, int index)
+	{
+		StoryRow story = LoadByIndex().GetValueOrDefault((girlId, index));
+		if (story == null)
+		{
+			return false;
+		}
+		uint favor = HouseAttr.Read(player, (uint)(girlId * 50));
+		int level = (int)(favor & 0x7FF);
+		if (level == 0)
+		{
+			level = 1;
+		}
+		return level >= story.Level;
+	}
+
 	public static async Task<JsonArray> ClaimByStory(Connection connection, int storyId, NtfSyncPlayer sync)
 	{
 		StoryRow story = LoadByStory().GetValueOrDefault(storyId);

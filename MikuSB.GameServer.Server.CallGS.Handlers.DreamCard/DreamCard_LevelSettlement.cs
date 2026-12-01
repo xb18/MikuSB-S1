@@ -171,6 +171,12 @@ public class DreamCard_LevelSettlement : ICallGSHandler
 		return SettlementIndex.Value?.ResolveCurrentChallengePeriodId(now) ?? 0;
 	}
 
+	/// <summary>第 632 节：当前生效的挑战期号，挑战积分奖励用它取该期的关卡列表。</summary>
+	public static uint CurrentChallengePeriodId()
+	{
+		return ResolveCurrentChallengePeriodId(DateTime.Now);
+	}
+
 	private static DreamCardSettlementIndex? LoadIndex()
 	{
 		try

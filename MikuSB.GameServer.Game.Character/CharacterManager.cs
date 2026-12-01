@@ -9,9 +9,11 @@ using MikuSB.Database.Character;
 using MikuSB.Database.Inventory;
 using MikuSB.Database.Lineup;
 using MikuSB.Enums.Item;
+using MikuSB.GameServer.Game.Inventory;
 using MikuSB.GameServer.Game.Player;
 using MikuSB.GameServer.Server.Packet.Send.Misc;
 using MikuSB.Proto;
+using MikuSB.Util;
 using MikuSB.Util.Extensions;
 
 namespace MikuSB.GameServer.Game.Character;
@@ -163,6 +165,53 @@ public class CharacterManager(PlayerInstance player) : BasePlayerManager(player)
 	public async ValueTask RepairCharacterWeapons()
 	{
 		bool changed = false;
+		// 第 627 节：先把「一把武器挂在多个角色身上」的存档拆开。老版本 Weapon_Replace
+		// 只写自己那张卡，没管新武器原来归谁，于是两个人指向同一条 WeaponUniqueId，
+		// 界面上就成了「一把枪两人共用」。这里以武器自带的 EquipAvatarId 为准留一个主人，
+		// 其余角色卸下；下面第一段循环会顺手给他们补回默认武器（幂等）。
+		Dictionary<uint, GameWeaponInfo> weaponById = new Dictionary<uint, GameWeaponInfo>();
+		Dictionary<uint, List<CharacterInfo>> holders = new Dictionary<uint, List<CharacterInfo>>();
+		foreach (CharacterInfo character in CharacterData.Characters)
+		{
+			if (character.WeaponUniqueId == 0)
+			{
+				continue;
+			}
+			if (!weaponById.TryGetValue(character.WeaponUniqueId, out GameWeaponInfo weapon))
+			{
+				weapon = Player.InventoryManager.GetWeaponItem(character.WeaponUniqueId);
+				if (weapon == null)
+				{
+					continue;
+				}
+				weaponById[character.WeaponUniqueId] = weapon;
+			}
+			if (!holders.TryGetValue(weapon.UniqueId, out List<CharacterInfo> list))
+			{
+				list = new List<CharacterInfo>();
+				holders[weapon.UniqueId] = list;
+			}
+			list.Add(character);
+		}
+		foreach (KeyValuePair<uint, List<CharacterInfo>> pair in holders)
+		{
+			if (pair.Value.Count <= 1)
+			{
+				continue;
+			}
+			GameWeaponInfo shared = weaponById[pair.Key];
+			CharacterInfo keeper = pair.Value.Find((CharacterInfo c) => c.Guid == shared.EquipAvatarId) ?? pair.Value[0];
+			foreach (CharacterInfo holder in pair.Value)
+			{
+				if (holder.Guid == keeper.Guid)
+				{
+					continue;
+				}
+				holder.WeaponUniqueId = 0u;
+				changed = true;
+				Logger.GetByClassName().Warn($"Weapon {pair.Key} was equipped on cards {keeper.Guid} and {holder.Guid} at once; released from card {holder.Guid} (uid={Player.Uid}).");
+			}
+		}
 		HashSet<uint> equippedWeaponIds = new HashSet<uint>();
 		foreach (CharacterInfo character in CharacterData.Characters)
 		{
@@ -197,6 +246,14 @@ public class CharacterManager(PlayerInstance player) : BasePlayerManager(player)
 				weapon2.EquipAvatarId = 0u;
 				changed = true;
 			}
+		}
+		// 第 639 节：装备状态还要落到 Item.Flag 的 FLAG_USE 位。客户端 Weapon.CanUse() 只认
+		// 「非 LOCK 且非 USE」，强化材料列表（Weapon.GetAllCanConsumeWeapon）就是按它过滤的。
+		// 过去只写 EquipAvatarId，已装备的武器在材料列表里看起来仍可点，选完被服务端拒绝，
+		// 表现成「部分绿色武器无法当材料使用」。这里每次登录对齐一次，老存档自动修好。
+		if (WeaponEquipFlag.SyncAll(Player.InventoryManager.InventoryData, equippedWeaponIds).Count > 0)
+		{
+			changed = true;
 		}
 		if (changed)
 		{

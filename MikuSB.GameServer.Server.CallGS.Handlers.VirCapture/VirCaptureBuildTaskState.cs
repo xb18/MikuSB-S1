@@ -1088,7 +1088,11 @@ internal static class VirCaptureBuildTaskState
 	///   Type 6（313）：「累计聘用 N 位员工」，进度 = 已拥有员工数（本服不删员工，等价于累计聘用）。
 	///   Type 26（314，Param=[326, 3, 4]）：「海之滨（区域 3）累计 N 幢达到 4 级的建筑」，
 	///     进度 = 该区域建筑等级 ≥ Param[2] 的幢数。
-	/// 幂等，登录/进岛/升级建筑后都会跑一遍。
+	/// 第 633 节补第三条：
+	///   Type 30（409，Param=[4]）：「累计 30 位员工达到满级」，nType 同样是 3、NoCheck=1，
+	///     进度 = 员工等级 ≥ Param[0] 的人数。以前这条没分支，163/409 一条都不写，
+	///     HUD 永远显示 0/30（实际存档里已经有 29 个 4 级员工）。
+	/// 幂等，登录/进岛/升级建筑/招员工/培训员工后都会跑一遍。
 	/// </summary>
 	public static int SyncStaffBuildTasks(PlayerInstance player, NtfSyncPlayer? sync)
 	{
@@ -1121,6 +1125,10 @@ internal static class VirCaptureBuildTaskState
 				}
 				progress = count;
 			}
+			else if (row.Type == 30u && row.Param.Count >= 1)
+			{
+				progress = CountStaffReachedLevel(player, row.Param[0]);
+			}
 			else
 			{
 				continue;
@@ -1142,6 +1150,27 @@ internal static class VirCaptureBuildTaskState
 			DatabaseHelper.SaveDatabaseType(player.Data);
 		}
 		return changed;
+	}
+
+	/// <summary>
+	/// 第 633 节：员工等级 ≥ level 的人数（Type 30「累计 N 位员工达到满级」用）。
+	/// Param 给的是满级等级（409 是 4），不是「等级上限」标记，所以直接拿等级比。
+	/// </summary>
+	private static uint CountStaffReachedLevel(PlayerInstance player, uint level)
+	{
+		if (level == 0u)
+		{
+			return 0u;
+		}
+		uint count = 0u;
+		foreach (uint staffId in VirCaptureStaffTable.Staff.Keys)
+		{
+			if (VirCaptureStaffState.GetLevel(player, staffId) >= level)
+			{
+				count++;
+			}
+		}
+		return count;
 	}
 
 	/// <summary>按 CheckValue 截断并推进一条任务的进度，返回推进后的值。</summary>

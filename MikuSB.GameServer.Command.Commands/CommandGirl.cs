@@ -27,57 +27,27 @@ public class CommandGirl : ICommands
 		{
 			return;
 		}
-		int? num = await arg.GetOption('p');
-		int particular = default;
-		int num2;
-		if (num.HasValue)
-		{
-			particular = num.GetValueOrDefault();
-			num2 = ((1 == 0) ? 1 : 0);
-		}
-		else
-		{
-			num2 = 1;
-		}
-		if (num2 != 0)
+		// 2026-12-01：单角色 / 单套装甲添加。参数 -p(装甲序号) / -l(等级) / -s(星级) 都改成真正生效，
+		// 之前 -l 解析出来就被丢掉（AddCharacter 恒传 1 级），-p 因为 CommandArg.GetOption 的匹配问题恒为 1。
+		int? pOpt = await arg.GetOption('p');
+		if (!pOpt.HasValue)
 		{
 			return;
 		}
-		int? num3 = await arg.GetOption('l');
-		int level = default;
-		int num4;
-		if (num3.HasValue)
-		{
-			level = num3.GetValueOrDefault();
-			num4 = ((1 == 0) ? 1 : 0);
-		}
-		else
-		{
-			num4 = 1;
-		}
-		if (num4 != 0)
+		int particular = pOpt.GetValueOrDefault();
+		int? lOpt = await arg.GetOption('l');
+		if (!lOpt.HasValue)
 		{
 			return;
 		}
-		int? num5 = await arg.GetOption('s');
-		int num6;
-		int star = default;
-		if (num5.HasValue)
-		{
-			star = num5.GetValueOrDefault();
-			num6 = ((1 == 0) ? 1 : 0);
-		}
-		else
-		{
-			num6 = 1;
-		}
-		if (num6 != 0)
+		int level = Math.Clamp(lOpt.GetValueOrDefault(), 1, 80);
+		int? sOpt = await arg.GetOption('s');
+		if (!sOpt.HasValue)
 		{
 			return;
 		}
+		int star = Math.Clamp(sOpt.GetValueOrDefault(), 1, 9);
 		int detail = arg.GetInt(0);
-		Math.Clamp(level, 1, 80);
-		star = Math.Clamp(star, 1, 9);
 		PlayerInstance player = arg.Target.Player;
 		List<CharacterInfo> girls = new List<CharacterInfo>();
 		if (detail == -1)
@@ -93,10 +63,22 @@ public class CommandGirl : ICommands
 		}
 		else
 		{
-			CharacterInfo girl = await player.CharacterManager.AddCharacter(ItemTypeEnum.TYPE_CARD, (uint)detail, (uint)particular, 1u, (uint)star, sendPacket: false);
+			if (particular < 1)
+			{
+				particular = 1;
+			}
+			bool inTable = GameData.CardData.Values.Any((CardExcel x) => (int)x.Genre == (int)ItemTypeEnum.TYPE_CARD && x.Detail == (uint)detail && x.Particular == (uint)particular);
+			CharacterInfo girl = await player.CharacterManager.AddCharacter(ItemTypeEnum.TYPE_CARD, (uint)detail, (uint)particular, (uint)level, (uint)star, sendPacket: false);
 			if (girl == null)
 			{
-				await arg.SendMsg(I18NManager.Translate("Game.Command.Girl.NotFound"));
+				if (!inTable)
+				{
+					await arg.SendMsg(I18NManager.Translate("Game.Command.Girl.NotFound"));
+				}
+				else
+				{
+					await arg.SendMsg(string.Format("girl add: detail={0} particular={1} 已经拥有，未重复添加（等级 {2} / 星级 {3} 都没有改）。uid {4}。", detail, particular, level, star, player.Uid));
+				}
 				return;
 			}
 			girls.Add(girl);

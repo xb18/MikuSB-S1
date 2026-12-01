@@ -172,18 +172,25 @@ public class MonsterCardItemInfo : BaseGameItemInfo
 			uint affixId = AttributeTypes[i];
 			state = state * 1664525u + 1013904223u;
 			uint roll = (state >> 16) % 100u;
+			// 第 636 节：档位改成「A/B/C 均分」，对齐官服「基础属性随机刷」的手感。
+			// 原先是 roll 55/40/5 切三档，实测几乎全是 A，看着不像随机。
+			// 规则：1 = A、2 = B、3 = C、4 = S（客户端 VirCapture.tbAttrFlag）。
+			//   6★ 及以上：B / C / S 均分（2 + roll % 3）
+			//   5★：      A 25% / B 50% / C 25%
+			//   4★ 及以下：A / B / C 各 1/3
 			uint level;
 			if (color >= 6)
 			{
-				level = ((roll < 10) ? 2u : ((roll < 40) ? 3u : 4u));
+				level = 2u + roll % 3u;
 			}
 			else if (color == 5)
 			{
-				level = ((roll < 25) ? 1u : ((roll < 75) ? 2u : 3u));
+				uint band = roll % 4u;
+				level = ((band == 0u) ? 1u : ((band == 3u) ? 3u : 2u));
 			}
 			else
 			{
-				level = ((roll < 55) ? 1u : ((roll < 95) ? 2u : 3u));
+				level = 1u + roll % 3u;
 			}
 			result.Add(affixId);
 			result.Add(level);

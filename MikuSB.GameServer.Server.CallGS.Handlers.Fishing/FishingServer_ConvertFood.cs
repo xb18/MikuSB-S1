@@ -145,7 +145,13 @@ public class FishingServer_ConvertFood : ICallGSHandler
 		PlayerAttr orCreateAttr = GetOrCreateAttr(player.Data, 32u, sid);
 		uint val = (uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 		uint num = Math.Max(orCreateAttr.Val, val);
-		orCreateAttr.Val = checked(num + food.EffectTime * count);
+		// 第 637 节：food.json 的 EffectTime 单位是**分钟**，不是秒。
+		// 界面文案「移动速度提升 10%，持续 {2} 分钟」里的 {2} 就是它；全部 15 种食物的
+		// EffectTime 都是 10，正好对上「10 分钟」。而这里写进属性的是**绝对 unix 秒**：
+		// 客户端 FishingLogic.FoodEffect 取 (属性值 - GetTime()) 当剩余秒数，
+		// 一路喂给 AddSkill 的技能时长和 UpdateBuffTimer 的倒计时。
+		// 原来直接 + EffectTime，于是 10 分钟变成 10 秒（实测 buff 倒计时 00:00:09 起跳）。
+		orCreateAttr.Val = checked(num + food.EffectTime * 60u * count);
 		SyncAttr(player, sync, orCreateAttr);
 	}
 

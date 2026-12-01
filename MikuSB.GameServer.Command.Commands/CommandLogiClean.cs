@@ -3,8 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using MikuSB.Data;
-using MikuSB.Data.Excel;
 using MikuSB.Database;
 using MikuSB.Database.Character;
 using MikuSB.Database.Inventory;
@@ -20,20 +18,21 @@ using MikuSB.Util;
 namespace MikuSB.GameServer.Command.Commands;
 
 /// <summary>
-/// 清除所有满级后勤卡（2026-11-29 新增，修复记录第 618 节）。
+/// 清除所有「强化过等级」的后勤卡（2026-11-29 新增第 618 节，2026-11-30 第 624 节改判据）。
 ///
-/// 用途：刷后勤刷出几百张重复卡后，背包/后勤页翻不动，一键把「已经升满、留着也没用」
-/// 的那批清掉，腾出位置。三条硬保护：
-///   1) **已装备**的不删 —— 任何角色（含第 2 / 3 队，槽位 7~9 / 10~12）的
+/// 用途：刷后勤刷出几百张重复卡后，背包/后勤页翻不动，一键把强化过的卡清掉、只留没养过的。
+/// 判据只有一条：**Level > 1 就删**，不再区分满级 / 稀有度。三条保护：
+///   1) **没强化过**不删 —— Level <= 1 的留着。新发放的后勤卡最低就是 1 级
+///      （AddSupportCardItem 里 Clamp 到 1 ~ MaxLevel），所以 1 级 = 白卡、2 级起才算强化过；
+///   2) **已装备**不删 —— 任何角色（含第 2 / 3 队，槽位 7~9 / 10~12）的
 ///      SupportSlots 里引用了这张卡就跳过，否则角色身上会挂一张不存在的卡；
-///   2) **已锁定**的不删 —— Flag 带 FLAG_LOCK(2)，锁定本来就是玩家手动标"别动我"；
-///   3) **没满级**的不删 —— Level &lt; SupportCardExcel.MaxLevel 的当作狗粮留着。
+///   3) **已锁定**不删 —— Flag 带 FLAG_LOCK(2)，锁定本来就是玩家手动标"别动我"。
 ///
 /// 兼容：不加参数直接删；加 dry 只统计不删（先看能清多少张）；数量口径见回执。
 /// 背包刷新走 1004 + NtfSyncPlayer（每张卡发 Count=0），与 SupporterCard_Upgrade
 /// 吃完材料卡时的下推方式一致。
 /// </summary>
-[CommandInfo("logiclean", "Delete all max-level support cards (equipped / locked are kept).", "Usage: /logiclean [dry]  (append @uid)", new string[]
+[CommandInfo("logiclean", "Delete all upgraded support cards (level above 1; equipped / locked are kept).", "Usage: /logiclean [dry]  (append @uid)", new string[]
 {
 	"cleanlogi",
 	"logimaxclean",
@@ -46,13 +45,6 @@ namespace MikuSB.GameServer.Command.Commands;
 public class CommandLogiClean : ICommands
 {
 	private static readonly Logger Log = new Logger("LogiClean");
-
-	/// <summary>
-	/// 后勤卡满级上限兜底值：现版本后勤满级 16 级（1 级上限 10，六次突破抬到 16）。
-	/// 这里当**下限**用 —— 配置里给出的 MaxLevel 比它小就不采信，否则一旦配置只写
-	/// 了初始上限 10，13 级卡会被误判成满级一起删掉。
-	/// </summary>
-	private const uint DefaultMaxLevel = 16u;
 
 	[CommandDefault]
 	public async ValueTask Run(CommandArg arg)
@@ -90,22 +82,18 @@ public class CommandLogiClean : ICommands
 		int total = inv.SupportCards.Count;
 		int keptEquipped = 0;
 		int keptLocked = 0;
-		int keptNotMax = 0;
+		int keptRaw = 0;
 		int removed = 0;
-		uint maxSeen = 0u;
 		NtfSyncPlayer sync = new NtfSyncPlayer();
-		StringBuilder levels = new StringBuilder();
+		StringBuilder msg = new StringBuilder();
 
 		foreach (GameSupportCardInfo card in inv.SupportCards.Values.ToList())
 		{
-			uint maxLevel = FindMaxLevel(card.TemplateId);
-			if (maxLevel > maxSeen)
+			// 只留没强化过的：1 级（新发出来的白卡）保留，2 级起就算强化过、一律清掉，
+			// 不再区分满没满级、什么稀有度。
+			if (card.Level <= 1u)
 			{
-				maxSeen = maxLevel;
-			}
-			if (card.Level < maxLevel)
-			{
-				keptNotMax++;
+				keptRaw++;
 				continue;
 			}
 			if ((card.Flag & ItemFlagEnum.FLAG_LOCK) != 0)
@@ -139,23 +127,16 @@ public class CommandLogiClean : ICommands
 			await CallGSRouter.SendScript(arg.Target, "", "{}", sync);
 		}
 
-		levels.Append($"满级上限 {maxSeen}，共 {total} 张，");
-		levels.Append(dry ? $"**预演**可删 {removed} 张" : $"已删 {removed} 张");
-		levels.Append($"；保留：装备 {keptEquipped} / 锁定 {keptLocked} / 未满级 {keptNotMax}");
-		levels.Append($"（剩余 {(dry ? total : inv.SupportCards.Count)} 张，uid {player.Uid}）");
+		msg.Append($"共 {total} 张，");
+		msg.Append(dry ? $"**预演**可删 {removed} 张" : $"已删 {removed} 张");
+		msg.Append($"；保留：未强化 {keptRaw} / 装备 {keptEquipped} / 锁定 {keptLocked}");
+		msg.Append($"（剩余 {(dry ? total : inv.SupportCards.Count)} 张，uid {player.Uid}）");
 		if (dry)
 		{
-			levels.Append("。确认无误后去掉 dry 再执行一次。");
+			msg.Append("。确认无误后去掉 dry 再执行一次。");
 		}
 		Log.Info($"[LogiClean] uid={player.Uid} dry={dry} total={total} removed={removed} " +
-			$"equipped={keptEquipped} locked={keptLocked} notMax={keptNotMax} max={maxSeen}");
-		await arg.SendMsg("logiclean: " + levels);
-	}
-
-	private static uint FindMaxLevel(ulong templateId)
-	{
-		SupportCardExcel excel = GameData.SupportCardData.FirstOrDefault((SupportCardExcel x) => x.TemplateId == templateId);
-		uint maxLevel = excel?.MaxLevel ?? 0u;
-		return (maxLevel < DefaultMaxLevel) ? DefaultMaxLevel : maxLevel;
+			$"raw={keptRaw} equipped={keptEquipped} locked={keptLocked}");
+		await arg.SendMsg("logiclean: " + msg);
 	}
 }

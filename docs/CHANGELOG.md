@@ -2,6 +2,24 @@
 
 按模块归并，条目前后不代表优先级。日期为本地开发时间。
 
+## v1.6（2026-12-01）
+
+- 纷愿绮梦：解析 `level_reward.json` 的 `CardUnlock`，通关即写 `154/<卡号>`；
+  老存档登录时按属性 `152` 的通关记录补发。
+- 纷愿绮梦：新增星级奖励 / 挑战积分奖励接口（`DreamCard_QuickGetStarReward`、
+  `DreamCard_QuickGetScoreReward`），已领取标记写属性组 `153`；
+  `ActivityQuestClaim` 先把任意层数的 `tbIdList` 展平再逐条领取。
+- 新星开拓：蓝图岛任务 `Type 30`（累计 N 位员工满级）写进度并即时刷新；
+  伙伴岛按 `boss.json` 权重定 boss 序号写 `128/(槽+11)`；伙伴基础属性档位改为 A/B/C 随机。
+- 新星开拓：自动化餐饮机 `EffectTime` 按分钟换算（原来当秒加，buff 只 10 秒）。
+- 主线「新途征程」：补写 21 组剧情关完成状态，章节进度不再卡 94%。
+- 武器：`Item.Flag` 补 `FLAG_USE` 位，装备/卸装/交换时同步下发，登录全量对齐。
+- 跑酷关卡：`GameLevelInitUI:ShowUI` 里补解锁移动与技能（两个 reason），恢复键盘输入。
+- `girl add` 的 `-p` / `-l` 真正生效（`CommandArg.GetOption` 允许前导 `-`），
+  失败提示区分「角色不存在」与「已拥有」。
+- GM 网页：一键操作页改为居中分隔带分栏、按类型定色、三卡同排；
+  可用指令表由按钮配置推导（57 → 27 条）并默认收起。
+
 ## S1Admin（GM 后台 / 调试口）
 
 - 新增 `ConsoleHost`：`TcpListener` 只绑 `127.0.0.1:21400`，静态页面 + JSON 接口，Bearer 鉴权。

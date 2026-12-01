@@ -20,10 +20,17 @@ namespace S1Admin;
 ///   https://snowbreak-ea-serverlist.amazingseasuncdn.com/query?version=..&amp;platform=PC
 /// 拿到服务器列表才知道连哪台游戏服。断网时这一步必然失败，卡在「连接服务器」。
 ///
-/// 做法：开关脚本（工具\离线开关.cmd）把该域名在 hosts 里指到 127.0.0.1，
-/// 并写 Config\OfflineMode.json 的 enabled=true；本类在服务端启动时读该开关，
-/// 若启用就在本机起 443（TLS）+ 80（明文）两个监听，任何路径都返回写死的
-/// 服务器列表。客户端不校验证书，所以证书在运行时自签即可，不依赖外部文件。
+/// 做法：开关脚本（GongJu\离线模式.ps1）把 NA / EA / SEA 三个域名在 hosts 里都指到
+/// 127.0.0.1，并写 Config\OfflineMode.json 的 enabled=true；本类在服务端启动时读该开关，
+/// 若启用就在本机起 443（TLS）+ 80（明文）两个监听，任何路径都返回写死的服务器列表。
+/// 证书在运行时自签，不依赖外部文件。
+///
+/// 第 629 节：客户端虽然不校验 CA（自签也能过），但 **libcurl 仍然校验证书主机名**。
+/// 原版 SAN 只写了 EA 一个名字，客户端请求 NA / SEA 时会直接抛
+///   SSL: no alternative certificate subject name matches target host name
+///   libcurl error: 51 (SSL peer certificate ...)
+/// 于是 hosts 指对了、443 也在监听，游戏还是连不上。这里把 SAN 改成
+/// 「三个具体域名 + *.amazingseasuncdn.com 通配 + 裸域名」，覆盖客户端所有区域。
 ///
 /// 之所以放进服务端而不是外部脚本：服务端本身就是 .NET 10，SslStream 原生支持
 /// TLS 1.3，不需要玩家机器上装 Python/openssl，开箱即用。
@@ -31,6 +38,15 @@ namespace S1Admin;
 public static class OfflineServerlist
 {
 	private const string HostName = "snowbreak-ea-serverlist.amazingseasuncdn.com";
+	private const string HostSuffix = "amazingseasuncdn.com";
+
+	/// <summary>客户端会按区域请求不同域名，证书 SAN 必须全都覆盖。</summary>
+	private static readonly string[] HostNames =
+	{
+		"snowbreak-na-serverlist.amazingseasuncdn.com",
+		"snowbreak-ea-serverlist.amazingseasuncdn.com",
+		"snowbreak-sea-serverlist.amazingseasuncdn.com"
+	};
 
 	/// <summary>客户端只认这个格式：[{"platform":"PC","version":"3.6.0","host":..,"port":..}]</summary>
 	private static readonly byte[] Body = Encoding.UTF8.GetBytes(
@@ -78,7 +94,7 @@ public static class OfflineServerlist
 		}
 		StartListener(443, tls: true);
 		StartListener(80, tls: false);
-		Log("offline serverlist ENABLED — hosts 需指向 127.0.0.1 " + HostName);
+		Log("offline serverlist ENABLED — hosts 需把 NA/EA/SEA 三个域名都指向 127.0.0.1（证书 SAN 已覆盖 *.amazingseasuncdn.com）");
 	}
 
 	private static X509Certificate2? CreateCert()
@@ -89,7 +105,13 @@ public static class OfflineServerlist
 			CertificateRequest req = new CertificateRequest(
 				"CN=" + HostName, rsa, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
 			SubjectAlternativeNameBuilder san = new SubjectAlternativeNameBuilder();
-			san.AddDnsName(HostName);
+			// 通配 + 裸域名先写，具体名字再逐个写一遍，客户端按哪种方式比对都能过。
+			san.AddDnsName("*." + HostSuffix);
+			san.AddDnsName(HostSuffix);
+			foreach (string host in HostNames)
+			{
+				san.AddDnsName(host);
+			}
 			req.CertificateExtensions.Add(san.Build());
 			req.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, false));
 			req.CertificateExtensions.Add(new X509KeyUsageExtension(

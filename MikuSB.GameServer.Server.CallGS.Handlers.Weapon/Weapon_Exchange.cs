@@ -1,7 +1,9 @@
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using MikuSB.Database;
 using MikuSB.Database.Character;
 using MikuSB.Database.Inventory;
+using MikuSB.GameServer.Game.Inventory;
 using MikuSB.GameServer.Game.Player;
 using MikuSB.Proto;
 using MikuSB.Util;
@@ -36,6 +38,23 @@ public class Weapon_Exchange : CallGSHandler<WeaponExchangeParam>
 		{
 			gameWeaponInfo.EquipAvatarId = characterByGUID2.Guid;
 		}
+		// 第 639 节：交换后两把武器的归属都变了，FLAG_USE 跟着重算并下发，
+		// 否则客户端材料列表仍把已装备的武器当成可用（第 639 节）。
+		List<uint> cardWeaponIds = new List<uint>();
+		foreach (CharacterInfo card in player.CharacterManager.CharacterData.Characters)
+		{
+			cardWeaponIds.Add(card.WeaponUniqueId);
+		}
+		HashSet<uint> equippedIds = WeaponEquipFlag.CollectEquippedWeaponIds(cardWeaponIds);
+		List<GameWeaponInfo> flagChanged = new List<GameWeaponInfo>();
+		if (gameWeaponInfo2 != null && WeaponEquipFlag.Sync(gameWeaponInfo2, equippedIds))
+		{
+			flagChanged.Add(gameWeaponInfo2);
+		}
+		if (gameWeaponInfo != null && WeaponEquipFlag.Sync(gameWeaponInfo, equippedIds))
+		{
+			flagChanged.Add(gameWeaponInfo);
+		}
 		DatabaseHelper.SaveDatabaseType(player.CharacterManager.CharacterData);
 		DatabaseHelper.SaveDatabaseType(player.InventoryManager.InventoryData);
 		NtfSyncPlayer sync = new NtfSyncPlayer
@@ -46,6 +65,10 @@ public class Weapon_Exchange : CallGSHandler<WeaponExchangeParam>
 				characterByGUID2.ToProto()
 			}
 		};
+		foreach (GameWeaponInfo changedWeapon in flagChanged)
+		{
+			sync.Items.Add(changedWeapon.ToProto());
+		}
 		Logger.GetByClassName().Info($"Weapon exchange between cards {characterByGUID.Guid} and {characterByGUID2.Guid} for uid={player.Uid} (weapons {gameWeaponInfo?.UniqueId ?? 0} <-> {gameWeaponInfo2?.UniqueId ?? 0}).");
 		return Task.FromResult(CallGSResult.Ok("{}", sync));
 	}

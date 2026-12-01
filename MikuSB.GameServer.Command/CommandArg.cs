@@ -55,7 +55,29 @@ public class CommandArg
 
 	public async ValueTask<int?> GetOption(char pre, string def = "1")
 	{
-		string opStr = Args.FirstOrDefault((string x) => x[0] == pre)?.Substring(1) ?? def;
+		// 2026-12-01：原来只认「p2」这种不带短横线的写法，而文档与面板上写的都是「-p2」，
+		// 首字符是 '-' 永远匹配不到 pre，于是 particular 一直取默认值 1 ——
+		// 表现就是「/girl add 2 -p2」加出来的是 p1，p1 已拥有又提示「角色不存在」。
+		// 现在两种写法都认：-p2 / p2（-p 2 这种带空格的仍不支持，会把 2 挤进位置参数）。
+		string opStr = null;
+		foreach (string x in Args)
+		{
+			if (string.IsNullOrEmpty(x))
+			{
+				continue;
+			}
+			if (x[0] == '-' && x.Length > 2 && x[1] == pre)
+			{
+				opStr = x.Substring(2);
+				break;
+			}
+			if (x[0] == pre)
+			{
+				opStr = x.Substring(1);
+				break;
+			}
+		}
+		opStr ??= def;
 		if (!int.TryParse(opStr, out var op))
 		{
 			await SendMsg(I18NManager.Translate("Game.Command.Notice.InvalidArguments"));

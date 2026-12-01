@@ -20,6 +20,8 @@ using MikuSB.GameServer.Game.Inventory;
 using MikuSB.GameServer.Game.Lineup;
 using MikuSB.GameServer.Game.Reward;
 using MikuSB.GameServer.Server;
+using MikuSB.GameServer.Server.CallGS.Handlers.Chapter;
+using MikuSB.GameServer.Server.CallGS.Handlers.House;
 using MikuSB.GameServer.Server.CallGS.Handlers.Scene;
 using MikuSB.GameServer.Server.CallGS.Handlers.Shop;
 using MikuSB.GameServer.Server.CallGS.Handlers.VirCapture;
@@ -180,6 +182,13 @@ public class PlayerInstance(PlayerGameData data)
 		}
 		Data.EnsureDisplayName();
 		await CharacterManager.RepairCharacterWeapons();
+		// 第 628 节：基地少女头顶「!!」气泡消不掉 —— 时装查看位（101/60105~60115、60116/60117）全是 0，
+		// 客户端把每件已拥有时装都当成「新的」。一次性标成已看过，之后真发新时装仍会亮。
+		DormSuitViewed.Ensure(this);
+		// 第 629 节：气泡第二个来源 —— 好感剧情。GM 解锁了全部等级，但一条都没点开过，
+		// 而且旧 ReadGirlLoveStory 只在「这次真发奖励」时才置已读位，点开也消不掉。
+		// 一次性把等级已够的剧情标成已读；以后新解锁的照样会亮。
+		DormLoveStoryRead.Ensure(this);
 		// 第 581 节：武器配件位补解锁。原版只在客户端主动调 Weapon_GetUpgradePartUnlock 时
 		// 才写 Gid=112 的解锁位，服务端升级路径从来没补过 —— 结果所有 ≥50 级的武器
 		// 在配件页都显示「N 级解锁」。登录时统一补一次（幂等，已解锁的不会重复写）。
@@ -289,6 +298,9 @@ public class PlayerInstance(PlayerGameData data)
 		VirCaptureMissionProgress.MarkLoginDay(this);
 		VirCaptureMissionProgress.SeedFromInventory(this);
 		VirCaptureMissionProgress.SyncAll(this, null);
+		// 章节进度：剧情关（5017x）过去只写通关时间、没写完成状态（21 组），
+		// 老存档登录时补一次（幂等，只补「有 22 缺 21」的剧情关）——第 638 节。
+		ChapterLevelState.RepairPlotStates(this);
 		string text = PlayerGameData.NormalizeDisplayName(Data.Name);
 		MikuSB.Proto.Player player = new MikuSB.Proto.Player
 		{
@@ -767,10 +779,12 @@ public class PlayerInstance(PlayerGameData data)
 		{
 			yield return (Gid: 4u, Sid: guideId6, Value: 999u);
 		}
-		foreach (uint levelId in GameData.ChapterLevelData.Keys)
+		foreach (KeyValuePair<uint, ChapterLevelExcel> item in GameData.ChapterLevelData)
 		{
-			yield return (Gid: 21u, Sid: levelId, Value: 7u);
-			yield return (Gid: 22u, Sid: levelId, Value: 1700000000u);
+			// 第 638 节：剧情关的完成状态是 256（剧情完成位），不是普通关的 7。
+			// 全开预置写错值的话，章节面板会把剧情关判成「未完成」，进度条永远差几格。
+			yield return (Gid: 21u, Sid: item.Key, Value: (item.Value.IsPlot() ? 256u : 7u));
+			yield return (Gid: 22u, Sid: item.Key, Value: 1700000000u);
 		}
 		foreach (uint levelId2 in GameData.DailyLevelData.Keys)
 		{

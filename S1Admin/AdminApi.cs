@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -17,6 +17,7 @@ using MikuSB.Database.Player;
 using MikuSB.Enums.Player;
 using MikuSB.GameServer.Command;
 using MikuSB.GameServer.Server;
+using MikuSB.GameServer.Server.CallGS;
 using MikuSB.GameServer.Server.CallGS.Handlers.DLC;
 using MikuSB.TcpSharp;
 
@@ -242,6 +243,7 @@ public static class AdminApi
 				"replay" => Replay(method, array, query, body), 
 				"loginbg" => LoginBg(method, body), 
 				"hudentry" => HudEntry(method, body), 
+				"logiaffix" => LogiAffix(method, query, body), 
 				"eras" => Response.Json(ActivityWindowGuard.DescribeTrialIds()), 
 				"data" => DataProbe(), 
 				"setup" => Setup(), 
@@ -1166,9 +1168,94 @@ public static class AdminApi
 		return "";
 	}
 
+	/// <summary>
+	/// 后勤发放（整套小队）：GET 列出全部小队与三件后勤，POST 发一整套 3 件（词条全部最高档）。
+	/// 只支持在线玩家：存档是在线实例的内存数据，离线改库还得处理缓存，干脆要求先登录。
+	/// </summary>
+	private static Response LogiAffix(string method, string query, string body)
+	{
+		int uid = ParseInt(QueryValue(query, "uid"), 0);
+		int suitId = 0;
+		int level = 1;
+		int affix1 = 0;
+		int affix2 = 0;
+		int affix3 = 0;
+		if (method == "POST")
+		{
+			try
+			{
+				if (JsonNode.Parse(string.IsNullOrWhiteSpace(body) ? "{}" : body) is JsonObject jsonObject)
+				{
+					uid = ParseInt(jsonObject["uid"]?.ToString(), uid);
+					suitId = ParseInt(jsonObject["suitId"]?.ToString(), 0);
+					level = ParseInt(jsonObject["level"]?.ToString(), 1);
+					affix1 = ParseInt(jsonObject["affix1"]?.ToString(), 0);
+					affix2 = ParseInt(jsonObject["affix2"]?.ToString(), 0);
+					affix3 = ParseInt(jsonObject["affix3"]?.ToString(), 0);
+				}
+			}
+			catch
+			{
+				return Response.Json("{\"ok\":false,\"message\":\"bad json\"}");
+			}
+		}
+		Connection target = null;
+		if (uid > 0)
+		{
+			target = OnlineConnections().FirstOrDefault((Connection c) => c.Player.Uid == uid);
+		}
+		if (target == null)
+		{
+			// 没填 UID（或填错）时，只有一个在线玩家就直接用他，省得来回输。
+			List<Connection> online = OnlineConnections().ToList();
+			if (online.Count == 1)
+			{
+				target = online[0];
+			}
+		}
+		if (target == null)
+		{
+			return Response.Json(new JsonObject
+			{
+				["ok"] = false,
+				["message"] = "玩家不在线：先在「UID」里填对账号 UID（或保证只有一个在线玩家）再点刷新。"
+			}.ToJsonString());
+		}
+		if (method != "POST")
+		{
+			return Response.Json(SupportAffixGm.Describe(target.Player).ToJsonString());
+		}
+		List<GameSupportCardInfo> granted;
+		JsonObject result = SupportAffixGm.Grant(target.Player, suitId, level, affix1, affix2, affix3, out granted);
+		if (granted.Count > 0)
+		{
+			_ = PushSupportCards(target, granted);
+		}
+		return Response.Json(result.ToJsonString());
+	}
+
+	/// <summary>发新后勤后推一次 NtfCallScript，客户端背包/后勤列表会自己刷新。</summary>
+	private static async Task PushSupportCards(Connection connection, List<MikuSB.Database.Inventory.GameSupportCardInfo> cards)
+	{
+		try
+		{
+			await connection.SendPacket(new MikuSB.GameServer.Server.Packet.Send.Misc.PacketNtfCallScript(cards), 0);
+		}
+		catch
+		{
+		}
+	}
+
+
 	private static int ParseInt(string text, int fallback)
 	{
 		int result;
 		return int.TryParse(text, out result) ? result : fallback;
+	}
+
+	private static long ParseLong(string text, long fallback)
+	{
+		long result;
+		return long.TryParse(text, out result) ? result : fallback;
 	}
 }

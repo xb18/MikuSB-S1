@@ -100,6 +100,9 @@ public class VirCaptureStaff_Upgrade : ICallGSHandler
 
 		VirCaptureStaffState.WriteField(player, staffId, VirCaptureStaffTable.OffLevel, level + 1u, sync);
 		VirCaptureStaffState.Save(player);
+		// 第 633 节：培训后刷新「累计 N 位员工达到满级」（Type 30，如 409），
+		// 否则要重新进岛/重登，HUD 上的升级条件才会动。
+		VirCaptureBuildTaskState.SyncStaffBuildTasks(player, sync);
 		Log.Info($"[VirCapture] staff {staffId} upgrade lv{level} -> {level + 1} cost={cost} cash={VirCaptureStaffTable.CashId(IslandMapId)} uid={player.Uid}");
 		await CallGSRouter.SendScript(connection, "VirCaptureStaff_Upgrade", new JsonObject
 		{

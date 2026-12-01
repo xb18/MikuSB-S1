@@ -171,6 +171,9 @@ const STRINGS = {
     'console.clear': '清空输出',
     'console.identity': '命令以服务端控制台身份执行，拥有全部权限。',
     'console.commands': '可用指令（{0}）',
+    'console.hidden': '※ 表中省略 {0} 条：{1} 条与上方按钮功能重复（/player、/girl、/money…，点按钮效果相同），{2} 条服务端未提供说明（/account、/debug、/game、/help）。',
+    'console.expand': '展开',
+    'console.collapse': '收起',
     'console.th.cmd': '指令',
     'console.th.usage': '用法',
     'console.th.desc': '说明',
@@ -206,24 +209,61 @@ const STRINGS = {
     'quick.throwlevel': '冰趣蜜弹一键满级（15 级）',
     'quick.arcadelevel': '推币大赢家一键满级（15 级）',
     'quick.poker1320': '猜心对局 +1320 经验（点一次加一次）',
-    'quick.massagemax': '神经调理等级奖励全领（15 级）',
+    'quick.massagemax': '神经调理一键满级（15 级）',
     'quick.newstar15': '新星开拓 +138000 经验（≈15 级，可重复点击）',
     'quick.goodpartner': '好伙伴券 10000 个（新星开拓快捷劝降）',
     'quick.bluecoin': '蓝图币 +50 万（新星开拓 · 建筑升级/员工培训）',
     'quick.logisticsmat': '后勤刷词条材料各 1000（重修额度/人事额度/特定重修额度/重修申请/特级职级认证）',
     'quick.rankcert': '四档职级认证各 10000（初级/中级/高级/特级）',
-    'quick.group.grow': '材料与货币（武器 / 角色 / 家具 / 后勤 / 职级）',
-    'quick.group.growNote': '※ 这一栏只发材料、货币与认证：武器突破（含合成颗粒）与强化、角色升级记录、家具货币、通用银、后勤刷词条材料、四档职级认证；上面的按钮不再重复这些。',
+    'quick.group.grow': '材料与货币（武器 / 角色 / 家具 / 后勤 / 职级 / 补给）',
+    'quick.group.growNote': '※ 这一栏只发材料、货币、补给与认证：武器突破（含合成颗粒）与强化、角色升级记录、家具货币、通用银、后勤刷词条材料、四档职级认证，以及巴德尔试剂(中)+(大) 各 100 瓶（体力恢复道具，中瓶 30、大瓶 60 体力）、原初/新选思念片段（天启碎片分解物）各 10000；上面的按钮不再重复这些。',
     'quick.group.dorm': '宿舍玩法（心动水弹 / 冰趣蜜弹 / 推币大赢家 / 猜心对局 / 神经调理）',
     'quick.group.dormNote': '※ 这一栏是基地宿舍区的小游戏进度：满级只改等级与经验，成就与等级奖励仍回游戏内「一键领取」正常拿。',
     'quick.weaponmat': '武器材料各 10000（合成颗粒/芳烃塑料/单极纤维/碳原子板/优选强化套件/精致强化套件/珍稀强化套件）',
     'quick.roleexp': '角色升级材料各 10000（普通/优秀/精英战斗记录）',
     'quick.housemat': '家具购买 10000（奥普奖券）',
+    'quick.group.extra': '图鉴（一键全解锁）',
+    'quick.group.extraNote': '※ 图鉴全解锁写的是属性组 103 的解锁位图，1646 条一次点亮（含音乐 235、CG 347），幂等，已解锁的不重复计。巴德尔试剂已挪到上面的「材料与货币」栏。',
+    'quick.vigorbox': '巴德尔试剂(中)+(大) 各 100 瓶',
+    // 2026-11-29 追加：天启碎片分解物两种，原初（紫）+ 新选（橙）各 10000（修复记录第 620 节）。
+    'quick.pieces': '原初/新选思念片段 各 10000（天启碎片分解物）',
+    'quick.rikiall': '图鉴全解锁（1646 条全点亮）',
+    // 2026-11-29 追加：清理类操作单独一栏（删除类，点了真删存档里的东西，修复记录第 618 节）。
+    'quick.group.clean': '清理（删除类操作 · 不可撤销）',
+    'quick.group.mixed': '清理 / 主界面入口 / 图鉴',
+    'quick.group.cleanNote': '※ 这一格里的「清除所有强化过的后勤」是删除，不是发放：卡片会从存档里真的消失，按钮点击后会再弹一次确认。后勤卡里「已装备（含第 2/3 队）」「已锁定」「没强化过（1 级）」三类都不会动，后勤图鉴等级也不会因此下降。另注意：游戏里点「锁定」图标之后要切换一下页面才会显示锁标记，判断某张卡锁没锁请以切页后看到的状态为准。',
+    'quick.logiclean': '清除所有强化过的后勤（1 级 / 已装备 / 已锁定除外）',
+    'logi.title': '后勤发放',
+    'logi.group0': '专属套',
+    'logi.group1': '通用套',
+    'logi.group2': '老四星套（无推荐角色）',
+    'logi.group3': '三星套（无推荐角色）',
+    'logi.card': '小队',
+    'logi.reload': '刷新',
+    'logi.slot1': '词条一（基础）',
+    'logi.slot2': '词条二（基础）',
+    'logi.slot3': '词条三（专攻）',
+    'logi.apply': '发放整套',
+    'logi.noSlot': '无此词条位',
+    'logi.none': '没有可选的小队（配置表没加载）',
+    'logi.offline': '玩家不在线：先填对 UID 并登录游戏',
+    'logi.pick': '请先选择一个小队',
+    'logi.done': '已发放',
+    'logi.failed': '发放失败：{0}',
+    'logi.have': '已有 {0}/{1} 件',
+    'logi.note': '※ 选一个小队，一次发整套 3 件后勤（满级），三个词条全部按最高档写入，不消耗重修材料。词条一、二的候选相同但不能选同一个；词条三（专攻）由该小队自带的专攻池决定，低品质后勤没有这一位。括号里写的是该套的主要用途；不带括号的是专属套，后面列出适配角色。发完回游戏打开背包就能看到。',
+    'quick.confirm.logiclean': '确定要删除该玩家所有「等级高于 1（强化过）、未装备、未锁定」的后勤卡吗？此操作不可撤销。',
     'token.title': '活动代币合集',
     'token.era': '选择期号',
     'token.eraOption': '第 {0} 期',
     'token.give': '发放 9999 代币',
     'token.note': '按所选期号发放该期活动商店代币（限量 / 无限各 9999），目标玩家用上面的 UID。',
+    'hud.title': '主界面入口开关',
+    'hud.return': '归途道标入口',
+    'hud.on': '显示中 · 点击隐藏',
+    'hud.off': '已隐藏 · 点击恢复',
+    'hud.note': '※ 关掉后主界面右上角「归途道标」那一格立即收起，右侧「新路启航」自动补位；重登保持，随时可再点开。',
+    'hud.failed': '切换失败：{0}',
     'common.refresh': '刷新',
     'common.copy': '复制'
   },
@@ -375,6 +415,9 @@ const STRINGS = {
     'console.clear': 'Clear output',
     'console.identity': 'Commands run as the server console, i.e. with every permission.',
     'console.commands': 'Commands ({0})',
+    'console.hidden': '* {0} commands are omitted here: {1} already covered by the buttons above (/player, /girl, /money... the buttons do the same), and {2} with no description shipped by the server (/account, /debug, /game, /help).',
+    'console.expand': 'Expand',
+    'console.collapse': 'Collapse',
     'console.th.cmd': 'Command',
     'console.th.usage': 'Usage',
     'console.th.desc': 'Description',
@@ -409,24 +452,59 @@ const STRINGS = {
     'quick.throwlevel': 'Honey Pop to max level (15)',
     'quick.arcadelevel': 'Coin Pusher to max level (15)',
     'quick.poker1320': 'GuessPoker +1320 exp (per click)',
-    'quick.massagemax': 'Massage all level rewards (to Lv.15)',
+    'quick.massagemax': 'Massage to max level (Lv.15)',
     'quick.newstar15': 'Star Master +138000 EXP (≈Lv.15, repeatable)',
     'quick.goodpartner': 'Good Partner tickets x10000 (VirCapture quick persuade)',
     'quick.bluecoin': 'Blueprint coins +500,000 (VirCapture building upgrade / staff training)',
     'quick.logisticsmat': 'Logistic word-refresh materials x1000 each (5 kinds)',
     'quick.rankcert': 'Rank certificates x10000 each (junior / mid / senior / special)',
-    'quick.group.grow': 'Materials & currency (weapon / character / furniture / logistics / rank)',
-    'quick.group.growNote': '* This row only hands out materials, currency and certificates: weapon break (incl. synthesis particle) and enhance materials, level-up records, furniture tickets, credits, logistic refresh materials and rank certificates. The buttons above no longer duplicate them.',
+    'quick.group.grow': 'Materials & currency (weapon / character / furniture / logistics / rank / supply)',
+    'quick.group.growNote': '* This row only hands out materials, currency, supplies and certificates: weapon break (incl. synthesis particle) and enhance materials, level-up records, furniture tickets, credits, logistic refresh materials, rank certificates, and Baldr Inhibitor (medium + large) x100 each (vigor items, medium 30 / large 60), and Original / Modified Mori Segments (thought-piece material) x10000 each. The buttons above no longer duplicate them.',
     'quick.group.dorm': 'Dorm minigames (LoveGun / Honey Pop / Coin Pusher / Guess Poker / Massage)',
     'quick.group.dormNote': '* These only push minigame progress to max level and experience; achievements and level rewards are still claimed normally in game.',
     'quick.weaponmat': 'Weapon materials x10000 each (synthesis particle / phenylene / mono-fiber / carbon plate / 3 enhance kits)',
     'quick.roleexp': 'Character level-up records x10000 each (normal / fine / elite)',
     'quick.housemat': 'Furniture tickets x10000 (OppTicket)',
+    'quick.group.extra': 'Illustrations (unlock all)',
+    'quick.group.extraNote': '* Unlock-all writes the unlock bitmap of attr group 103 (1646 entries incl. 235 BGM and 347 CG), idempotent. Baldr Inhibitor moved to the Materials & currency row above.',
+    'quick.vigorbox': 'Baldr Inhibitor (medium + large) x100 each',
+    'quick.pieces': 'Original / Modified Mori Segments x10000 each (thought-piece material)',
+    'quick.rikiall': 'Unlock all illustrations (1646 entries)',
+    'quick.group.clean': 'Cleanup (destructive · irreversible)',
+    'quick.group.mixed': 'Cleanup / lobby entries / illustrations',
+    'quick.group.cleanNote': '* The cleanup card deletes, not grants: cards are really removed from the save, and each button asks for one more confirmation. Support cards still at level 1 (never enhanced), equipped (incl. team 2 / 3) or locked are never touched, and the support illustration level will not drop. Note: in game the lock icon only shows up after you switch pages, so judge a card by the state you see after switching.',
+    'quick.logiclean': 'Delete every upgraded support card (level 1 / equipped / locked kept)',
+    'logi.title': 'Support card grant',
+    'logi.group0': 'Character-specific sets',
+    'logi.group1': 'General sets (usage-tagged)',
+    'logi.group2': 'Old 4-star sets (no recommendation)',
+    'logi.group3': '3-star sets (no recommendation)',
+    'logi.card': 'Squad',
+    'logi.reload': 'Reload',
+    'logi.slot1': 'Affix 1 (base)',
+    'logi.slot2': 'Affix 2 (base)',
+    'logi.slot3': 'Affix 3 (specialty)',
+    'logi.apply': 'Grant the set',
+    'logi.noSlot': 'no such slot',
+    'logi.none': 'No squad available (config table not loaded)',
+    'logi.offline': 'Player offline: enter the right UID and log in first',
+    'logi.pick': 'Pick a squad first',
+    'logi.done': 'Granted',
+    'logi.failed': 'Failed: {0}',
+    'logi.have': 'Owned {0}/{1}',
+    'logi.note': '* Pick a squad to grant the whole set of 3 max-level support cards with all three affixes at max tier, no reroll materials spent. Affix 1 and 2 share the same list but cannot be identical; affix 3 (specialty) comes from the squad specialty pool, and low-rarity cards have no such slot. Text in brackets is the main role of the set; entries without brackets are character-specific sets, with their recommended characters listed. Check your bag in game afterwards.',
+    'quick.confirm.logiclean': 'Delete every support card of this player that is enhanced (level above 1) and neither equipped nor locked? This cannot be undone.',
     'token.title': 'Activity shop tokens',
     'token.era': 'Era',
     'token.eraOption': 'Era {0}',
     'token.give': 'Grant 9,999 tokens',
     'token.note': 'Grants the chosen era\u2019s activity shop tokens (9,999 for limited + unlimited) to the UID above.',
+    'hud.title': 'Lobby HUD entries',
+    'hud.return': 'Return Beacon entry',
+    'hud.on': 'Visible \u00b7 click to hide',
+    'hud.off': 'Hidden \u00b7 click to restore',
+    'hud.note': '* Hiding collapses the "Return Beacon" slot on the lobby HUD right away and the neighbouring entry shifts over. The state survives a relogin; click again to restore.',
+    'hud.failed': 'Toggle failed: {0}',
     'common.refresh': 'Refresh',
     'common.refresh': 'Refresh',
     'common.copy': 'Copy'
@@ -579,6 +657,9 @@ const STRINGS = {
     'console.clear': '清空輸出',
     'console.identity': '指令以伺服端控制台身分執行，擁有全部權限。',
     'console.commands': '可用指令（{0}）',
+    'console.hidden': '※ 表中省略 {0} 條：{1} 條與上方按鈕功能重複（/player、/girl、/money…，點按鈕效果相同），{2} 條服務端未提供說明（/account、/debug、/game、/help）。',
+    'console.expand': '展開',
+    'console.collapse': '收起',
     'console.th.cmd': '指令',
     'console.th.usage': '用法',
     'console.th.desc': '說明',
@@ -613,24 +694,59 @@ const STRINGS = {
     'quick.throwlevel': '冰趣蜜彈一鍵滿級（15 級）',
     'quick.arcadelevel': '推幣大贏家一鍵滿級（15 級）',
     'quick.poker1320': '猜心對局 +1320 經驗（點一次加一次）',
-    'quick.massagemax': '神經調理等級獎勵全領（15 級）',
+    'quick.massagemax': '神經調理一鍵滿級（15 級）',
     'quick.newstar15': '新星開拓 +138000 經驗（≈15 級，可重複點擊）',
     'quick.goodpartner': '好夥伴券 10000 個（新星開拓快捷勸降）',
     'quick.bluecoin': '藍圖幣 +50 萬（新星開拓 · 建築升級／員工培訓）',
     'quick.logisticsmat': '後勤刷詞條材料各 1000（重脩額度／人事額度／特定重脩額度／重脩申請／特級職級認證）',
     'quick.rankcert': '四檔職級認證各 10000（初級／中級／高級／特級）',
-    'quick.group.grow': '材料與貨幣（武器／角色／家具／後勤／職級）',
-    'quick.group.growNote': '※ 這一欄只發材料、貨幣與認證：武器突破（含合成顆粒）與強化、角色升級記錄、家具貨幣、通用銀、後勤刷詞條材料、四檔職級認證；上面的按鈕不再重複這些。',
+    'quick.group.grow': '材料與貨幣（武器／角色／家具／後勤／職級／補給）',
+    'quick.group.growNote': '※ 這一欄只發材料、貨幣、補給與認證：武器突破（含合成顆粒）與強化、角色升級記錄、家具貨幣、通用銀、後勤刷詞條材料、四檔職級認證，以及巴德爾試劑(中)+(大) 各 100 瓶（體力恢復道具，中瓶 30、大瓶 60 體力）、原初／新選思念片段（天啟碎片分解物）各 10000；上面的按鈕不再重複這些。',
     'quick.group.dorm': '宿舍玩法（心動水彈／冰趣蜜彈／推幣大贏家／猜心對局／神經調理）',
     'quick.group.dormNote': '※ 這一欄是基地宿舍區的小遊戲進度：滿級只改等級與經驗，成就與等級獎勵仍回遊戲內「一鍵領取」正常拿。',
     'quick.weaponmat': '武器材料各 10000（合成顆粒／芳烴塑料／單極纖維／碳原子板／優選強化套件／精緻強化套件／珍稀強化套件）',
     'quick.roleexp': '角色升級材料各 10000（普通／優秀／精英戰鬥記錄）',
     'quick.housemat': '家具購買 10000（奧普獎券）',
+    'quick.group.extra': '圖鑑（一鍵全解鎖）',
+    'quick.group.extraNote': '※ 圖鑑全解鎖寫的是屬性組 103 的解鎖位圖，1646 條一次點亮（含音樂 235、CG 347），幂等，已解鎖的不重複計。巴德爾試劑已挪到上面的「材料與貨幣」欄。',
+    'quick.vigorbox': '巴德爾試劑(中)+(大) 各 100 瓶',
+    'quick.pieces': '原初／新選思念片段 各 10000（天啟碎片分解物）',
+    'quick.rikiall': '圖鑑全解鎖（1646 條全點亮）',
+    'quick.group.clean': '清理（刪除類操作 · 不可撤銷）',
+    'quick.group.mixed': '清理 / 主介面入口 / 圖鑑',
+    'quick.group.cleanNote': '※ 這一格裡的「清除所有強化過的後勤」是刪除，不是發放：卡片會從存檔裡真的消失，按鈕點擊後會再彈一次確認。後勤卡裡「已裝備（含第 2/3 隊）」「已鎖定」「沒強化過（1 級）」三類都不會動，後勤圖鑑等級也不會因此下降。另注意：遊戲裡點「鎖定」圖示之後要切換一下頁面才會顯示鎖標記，判斷某張卡鎖沒鎖請以切頁後看到的狀態為準。',
+    'quick.logiclean': '清除所有強化過的後勤（1 級／已裝備／已鎖定除外）',
+    'logi.title': '後勤發放',
+    'logi.group0': '專屬套',
+    'logi.group1': '通用套',
+    'logi.group2': '老四星套（無推薦角色）',
+    'logi.group3': '三星套（無推薦角色）',
+    'logi.card': '小隊',
+    'logi.reload': '重新整理',
+    'logi.slot1': '詞條一（基礎）',
+    'logi.slot2': '詞條二（基礎）',
+    'logi.slot3': '詞條三（專攻）',
+    'logi.apply': '發放整套',
+    'logi.noSlot': '無此詞條位',
+    'logi.none': '沒有可選的小隊（設定表沒載入）',
+    'logi.offline': '玩家不在線：先填對 UID 並登入遊戲',
+    'logi.pick': '請先選擇一個小隊',
+    'logi.done': '已發放',
+    'logi.failed': '發放失敗：{0}',
+    'logi.have': '已有 {0}/{1} 件',
+    'logi.note': '※ 選一個小隊，一次發整套 3 件後勤（滿級），三個詞條全部按最高檔寫入，不消耗重修材料。詞條一、二的候選相同但不能選同一個；詞條三（專攻）由該小隊自帶的專攻池決定，低品質後勤沒有這一位。括號裡寫的是該套的主要用途；不帶括號的是專屬套，後面列出適配角色。發完回遊戲打開背包就能看到。',
+    'quick.confirm.logiclean': '確定要刪除該玩家所有「等級高於 1（強化過）、未裝備、未鎖定」的後勤卡嗎？此操作不可撤銷。',
     'token.title': '活動代幣合集',
     'token.era': '選擇期號',
     'token.eraOption': '第 {0} 期',
     'token.give': '發放 9999 代幣',
     'token.note': '按所選期號發放該期活動商店代幣（限量 / 無限各 9999），目標玩家用上面的 UID。',
+    'hud.title': '主介面入口開關',
+    'hud.return': '歸途道標入口',
+    'hud.on': '顯示中 · 點擊隱藏',
+    'hud.off': '已隱藏 · 點擊恢復',
+    'hud.note': '※ 關掉後主介面右上角「歸途道標」那一格立即收起，右側「新路啟航」自動補位；重登保持，隨時可再點開。',
+    'hud.failed': '切換失敗：{0}',
     'common.refresh': '重新整理',
     'common.copy': '複製'
   },
@@ -773,6 +889,7 @@ const STRINGS = {
     'console.clear': '出力を消す',
     'console.identity': 'コマンドはサーバーコンソールとして実行され、すべての権限を持ちます。',
     'console.commands': '利用可能なコマンド（{0}）',
+    'console.hidden': '※ 一覧から {0} 件を省略しています：{1} 件は上のボタンと機能が重複（/player、/girl、/money… ボタンで同じ結果）、{2} 件はサーバー側に説明がありません（/account、/debug、/game、/help）。',
     'console.th.cmd': 'コマンド',
     'console.th.usage': '使い方',
     'console.th.desc': '説明',
@@ -919,6 +1036,7 @@ const STRINGS = {
     'console.clear': '출력 지우기',
     'console.identity': '명령은 서버 콘솔 권한으로 실행되며 모든 권한을 가집니다.',
     'console.commands': '사용 가능한 명령 ({0})',
+    'console.hidden': '※ 목록에서 {0}개를 생략했습니다: {1}개는 위 버튼과 기능이 겹치고(/player, /girl, /money… 버튼으로 같은 결과), {2}개는 서버에 설명이 없습니다(/account, /debug, /game, /help).',
     'console.th.cmd': '명령',
     'console.th.usage': '사용법',
     'console.th.desc': '설명',
@@ -1065,6 +1183,7 @@ const STRINGS = {
     'console.clear': 'Ausgabe leeren',
     'console.identity': 'Befehle laufen als Serverkonsole und haben alle Rechte.',
     'console.commands': 'Verfügbare Befehle ({0})',
+    'console.hidden': '* {0} Befehle fehlen hier: {1} von den Buttons oben abgedeckt (/player, /girl, /money … die Buttons bewirken dasselbe) und {2} ohne Beschreibung vom Server (/account, /debug, /game, /help).',
     'console.th.cmd': 'Befehl',
     'console.th.usage': 'Nutzung',
     'console.th.desc': 'Beschreibung',
@@ -1211,6 +1330,7 @@ const STRINGS = {
     'console.clear': 'Effacer la sortie',
     'console.identity': 'Les commandes s’exécutent en tant que console du serveur, avec tous les droits.',
     'console.commands': 'Commandes disponibles ({0})',
+    'console.hidden': '* {0} commandes sont omises ici : {1} déjà couvertes par les boutons ci-dessus (/player, /girl, /money… les boutons font la même chose) et {2} sans description fournie par le serveur (/account, /debug, /game, /help).',
     'console.th.cmd': 'Commande',
     'console.th.usage': 'Usage',
     'console.th.desc': 'Description',
@@ -1357,6 +1477,7 @@ const STRINGS = {
     'console.clear': 'Borrar salida',
     'console.identity': 'Los comandos se ejecutan como consola del servidor, con todos los permisos.',
     'console.commands': 'Comandos disponibles ({0})',
+    'console.hidden': '* Aquí se omiten {0} comandos: {1} ya cubiertos por los botones de arriba (/player, /girl, /money… los botones hacen lo mismo) y {2} sin descripción por parte del servidor (/account, /debug, /game, /help).',
     'console.th.cmd': 'Comando',
     'console.th.usage': 'Uso',
     'console.th.desc': 'Descripción',
@@ -1503,6 +1624,7 @@ const STRINGS = {
     'console.clear': 'ล้างผลลัพธ์',
     'console.identity': 'คำสั่งทำงานในฐานะคอนโซลเซิร์ฟเวอร์ จึงมีสิทธิ์ทั้งหมด',
     'console.commands': 'คำสั่งที่ใช้ได้ ({0})',
+    'console.hidden': '* ตารางนี้ข้าม {0} คำสั่ง: {1} รายการซ้ำกับปุ่มด้านบน (/player, /girl, /money… กดปุ่มได้ผลเหมือนกัน) และ {2} รายการที่เซิร์ฟเวอร์ไม่ได้ให้คำอธิบาย (/account, /debug, /game, /help)',
     'console.th.cmd': 'คำสั่ง',
     'console.th.usage': 'วิธีใช้',
     'console.th.desc': 'คำอธิบาย',
@@ -1649,6 +1771,7 @@ const STRINGS = {
     'console.clear': 'Bersihkan keluaran',
     'console.identity': 'Perintah berjalan sebagai konsol server sehingga memiliki semua izin.',
     'console.commands': 'Perintah tersedia ({0})',
+    'console.hidden': '* {0} perintah tidak ditampilkan di sini: {1} sudah dicakup tombol di atas (/player, /girl, /money… tombolnya sama) dan {2} tanpa keterangan dari server (/account, /debug, /game, /help).',
     'console.th.cmd': 'Perintah',
     'console.th.usage': 'Penggunaan',
     'console.th.desc': 'Keterangan',
@@ -3072,6 +3195,23 @@ const GROWTH_ACTIONS = [
   // 2026-11-14 追加：四档职级认证各 10000（初级/中级/高级/特级）。
   // 坐标 [5,3,1,1]~[5,3,1,4] 只靠 Level 区分，见 supplies.json 的 supportexp001~004。
   { id: 'rankcert', cmd: 'rankcert 10000' },
+  // 2026-11-29 追加：巴德尔试剂(中)+(大) 各 100 瓶（4-2-1-3 / 4-2-1-4，中瓶 30、大瓶 60 体力）。
+  // 从「图鉴与补给」挪过来——本质是消耗品，和武器 / 角色材料同一类，放这一栏更好找。
+  { id: 'vigorbox', cmd: 'vigorbox 100' },
+  // 2026-11-29 追加：天启碎片分解物两种各 10000（5-19-1-1 原初 / 5-19-1-2 新选，Color 4/5，第 620 节）。
+  // 这两个就是「循环中心 → 分解交易」拆提取物的产物，也是重复角色兑换提取物的材料；
+  // 档位在 Level 段、Particular 恒为 1，别再拼 5-19-2-x。
+  { id: 'pieces', cmd: 'pieces 10000' },
+];
+
+// 图鉴按钮（2026-11-28 追加，修复记录第 602 节；2026-12-01 并进「主界面入口开关」那一格网格）：
+//   · rikiall  —— 图鉴全解锁：服务端把 Resources/riki/Riki.json 全部 1646 条（Type 1~13，
+//                 含不计入 803 分母的 BGM 235 与 CG 347）一次写进属性组 103 位图，幂等。
+//                 登录时自动解锁的只有六类（第 88~90 节），队员档案 / 时装这类靠背包实物的
+//                 在新号或清过道具的号上会缺格，所以留一个手动兜底。
+// 巴德尔试剂原本也在这一栏，2026-11-29 挪到「材料与货币」（它是消耗品，不是图鉴数据）。
+const EXTRA_ACTIONS = [
+  { id: 'rikiall', cmd: 'rikiall' },
 ];
 
 // 宿舍玩法专属一栏（2026-11-27 追加）：心动水弹、冰趣蜜弹、推币大赢家、猜心对局、
@@ -3094,17 +3234,32 @@ const DORM_ACTIONS = [
   // 2026-11-13 追加：推币大赢家（CoinPusher / 基地街机）一键满级。等级不落库，由累计经验
   // 101/18002 换算，命令直接写满 12000；不碰领奖位图 18003（修复记录第 267 节）。
   { id: 'arcadelevel', cmd: 'arcadelevel' },
-  // 2026-11-13 追加：神经调理等级奖励一次全领（等级直接写满 15，1~15 档奖励全发）。
+  // 2026-11-13 追加、2026-11-28 改：神经调理一键满级（等级写满 15、级内经验清零）。
+  // 只升级不领奖——不动 10003 位图、不发物品，1~15 档奖励进疗愈中心自己领。
   { id: 'massagemax', cmd: 'massagemax' },
 ];
 
-// 点击时统一在合并表里找按钮对应的命令，避免四组分开绑定。
-const ALL_QUICK_ACTIONS = QUICK_ACTIONS.concat(VIRCAPTURE_ACTIONS, GROWTH_ACTIONS, DORM_ACTIONS);
+// 清理一栏（2026-11-29 追加第 618 节；2026-12-01 把「归途道标入口」「图鉴全解锁」并进来，栏名改中性）：删除类操作，和上面所有
+// 「发东西」的按钮性质相反，所以单独一栏 + 红色描边 + 点击二次确认。
+//   · logiclean —— 删掉所有「强化过等级」的后勤卡（Level > 1），保留三类：1 级（没强化过）、
+//     已装备（任意角色的 SupportSlots，含第 2/3 队的槽位）、已锁定（Flag & 2）。图鉴等级只增不减。
+// 服务端命令见 CommandLogiClean.cs；想先看能删多少张，可以手动在输入框跑
+// `/logiclean dry @UID`，只统计不删。
+const CLEAN_ACTIONS = [
+  { id: 'logiclean', cmd: 'logiclean', confirm: 'quick.confirm.logiclean' },
+];
+
+// 点击时统一在合并表里找按钮对应的命令，避免五组分开绑定。
+const ALL_QUICK_ACTIONS = QUICK_ACTIONS.concat(VIRCAPTURE_ACTIONS, GROWTH_ACTIONS, EXTRA_ACTIONS, DORM_ACTIONS, CLEAN_ACTIONS);
 
 // 活动代币合集（2026-11-11 追加，修复记录第 236 节）：每期活动商店的限量/无限代币。
 // 按钮执行 /acttoken <期号> 9999 @UID，代币口径见 CommandActToken.EraTokens。
 const TOKEN_ERAS = [5, 6, 7, 8, 9, 10, 11, 23, 24, 25, 26, 27, 28, 30, 31, 32, 33, 34, 35, 36];
 const TOKEN_AMOUNT = 9999;
+
+// 2026-12-01：可用指令表默认收起，点标题旁的按钮展开。
+// 记住跨次渲染的选择（切页回来仍保持），刷新页面回到默认收起。
+let cmdTableOpen = false;
 
 async function renderConsole(prefill) {
   setActiveTab('console');
@@ -3116,6 +3271,24 @@ async function renderConsole(prefill) {
     state.commands = Array.isArray(payload) ? payload : (payload && payload.items) || [];
   }
   const commands = state.commands || [];
+
+  // 2026-12-01：上方按钮 / 控件已经能做的指令不再在表里重复一遍（用户反馈 57 条太长、
+  // 大半和按钮撞车）。覆盖名单直接从按钮配置里取命令的第一个词，按钮增删时自动跟着走，
+  // 不用再手工维护一份对照表；活动代币那一栏是下拉 + 发放按钮，不是 quick-btn，单独补一个。
+  const coveredCommands = new Set();
+  ALL_QUICK_ACTIONS.forEach((a) => {
+    const name = String(a.cmd || '').trim().split(/\s+/)[0];
+    if (name) coveredCommands.add(name);
+  });
+  coveredCommands.add('acttoken');
+  // 2026-12-01：account / debug / game / help 这几个服务端注册的是语言键而不是正文
+  // （Resources 里也没有对应条目），表里只会显示 "Game.Command.Account.Usage" 这种原始键，
+  // 等于没有说明，一并从表里去掉。判断方式是「整串就是一个带点的键名」，正文里不可能长这样。
+  const isRawKey = (text) => /^[A-Za-z][\w]*(\.[A-Za-z][\w]*){2,}$/.test(String(text || '').trim());
+  const nameOf = (c) => String(c.name || '').trim();
+  // 2026-12-01：原来这两个统计只喂「表中省略 N 条」那行注释，注释已按用户要求去掉，
+  // 所以不再单独过滤一遍（省一次遍历）。要恢复注释时把这两行加回来即可。
+  const listedCommands = commands.filter((c) => !coveredCommands.has(nameOf(c)) && !isRawKey(c.usage));
 
   view.innerHTML = `
     <h2>${esc(t('console.title'))}</h2>
@@ -3142,7 +3315,7 @@ async function renderConsole(prefill) {
         </button>`).join('')}
     </div>
     <p class="note">${esc(t('quick.group.growNote'))}</p>
-    <div class="quick-divider quick-divider-dorm"><span>${esc(t('quick.group.dorm'))}</span></div>
+        <div class="quick-divider quick-divider-dorm"><span>${esc(t('quick.group.dorm'))}</span></div>
     <div class="quick-grid quick-grid-dorm">
       ${DORM_ACTIONS.map((a) => `
         <button class="quick-btn quick-btn-dorm" data-quick="${esc(a.id)}">
@@ -3151,7 +3324,8 @@ async function renderConsole(prefill) {
         </button>`).join('')}
     </div>
     <p class="note">${esc(t('quick.group.dormNote'))}</p>
-    <div class="quick-divider"><span>${esc(t('quick.group.vircapture'))}</span></div>
+    <!-- 2026-12-01：新星开拓标题改成蓝色（原来是默认灰） -->
+    <div class="quick-divider quick-divider-accent"><span>${esc(t('quick.group.vircapture'))}</span></div>
     <div class="quick-grid quick-grid-vircapture">
       ${VIRCAPTURE_ACTIONS.map((a) => `
         <button class="quick-btn quick-btn-vircapture" data-quick="${esc(a.id)}">
@@ -3160,7 +3334,29 @@ async function renderConsole(prefill) {
         </button>`).join('')}
     </div>
     <p class="note">${esc(t('quick.group.vircaptureNote'))}</p>
-    <h3 class="section">${esc(t('token.title'))}</h3>
+    <!-- 2026-12-01：这一栏含删除操作，标题改回红色（原先跟新星开拓共用蓝色 accent） -->
+    <div class="quick-divider quick-divider-clean"><span>${esc(t('quick.group.mixed'))}</span></div>
+    <div class="quick-grid quick-grid-clean">
+      ${CLEAN_ACTIONS.map((a) => `
+        <button class="quick-btn quick-btn-clean" data-quick="${esc(a.id)}">
+          <span class="quick-label">${esc(t('quick.' + a.id))}</span>
+          <span class="quick-cmd mono">${esc(a.cmd)}</span>
+        </button>`).join('')}
+      <button id="hud-ret" class="quick-btn">
+        <span class="quick-label">${esc(t('hud.return'))}</span>
+        <span class="quick-cmd mono" id="hud-ret-state">…</span>
+      </button>
+      ${EXTRA_ACTIONS.map((a) => `
+        <button class="quick-btn" data-quick="${esc(a.id)}">
+          <span class="quick-label">${esc(t('quick.' + a.id))}</span>
+          <span class="quick-cmd mono">${esc(a.cmd)}</span>
+        </button>`).join('')}
+    </div>
+    <p class="note">${esc(t('quick.group.cleanNote'))}</p>
+    <p class="note">${esc(t('hud.note'))}</p>
+    <p class="note">${esc(t('quick.group.extraNote'))}</p>
+    <!-- 2026-12-01：活动代币合集标题改成和「后勤发放」同一套居中分隔带，颜色走深绿（见 .quick-divider-token） -->
+    <div class="quick-divider quick-divider-token"><span>${esc(t('token.title'))}</span></div>
     <div class="quick-row">
       <label for="token-era">${esc(t('token.era'))}</label>
       <select id="token-era" class="mono">
@@ -3172,14 +3368,37 @@ async function renderConsole(prefill) {
       </button>
     </div>
     <p class="note">${esc(t('token.note'))}</p>
-    <div class="toolbar">
+    <div class="quick-divider quick-divider-logi"><span>${esc(t('logi.title'))}</span></div>
+    <div class="quick-row">
+      <label for="logi-suit">${esc(t('logi.card'))}</label>
+      <select id="logi-suit" class="mono logi-card"></select>
+      <button id="logi-reload" class="ghost">${esc(t('logi.reload'))}</button>
+    </div>
+    <div class="logi-grid">
+      <label>${esc(t('logi.slot1'))}<select id="logi-s1" class="mono"></select></label>
+      <label>${esc(t('logi.slot2'))}<select id="logi-s2" class="mono"></select></label>
+      <label>${esc(t('logi.slot3'))}<select id="logi-s3" class="mono"></select></label>
+    </div>
+    <div class="quick-row">
+      <button id="logi-apply" class="quick-btn token-inline"><span class="quick-label">${esc(t('logi.apply'))}</span></button>
+      <span id="logi-state" class="note"></span>
+    </div>
+    <p class="note">${esc(t('logi.note'))}</p>
+    <!-- 2026-12-01：命令区单独留白，和上面的后勤发放拉开距离（见 style.css 的 .console-toolbar） -->
+    <div class="toolbar console-toolbar">
       <input id="cmd-quick" placeholder="${esc(t('console.quick'))}" value="${esc(prefill || '')}">
       <button id="cmd-run">${esc(t('console.run'))}</button>
       <button id="cmd-clear" class="ghost">${esc(t('console.clear'))}</button>
     </div>
     <textarea id="cmd-batch" rows="4" placeholder="${esc(t('console.input'))}"></textarea>
     <pre id="cmd-output" class="output"></pre>
-    <h3 class="section">${esc(t('console.commands', commands.length))}</h3>
+    <!-- 2026-12-01：指令表默认收起，标题旁加展开按钮（原来这里还有一行「表中省略 N 条」的注释，已按用户要求去掉） -->
+    <div class="cmd-head">
+      <h3 class="section cmd-title">${esc(t('console.commands', listedCommands.length))}</h3>
+      <button id="cmd-toggle" class="ghost small cmd-toggle" aria-expanded="${cmdTableOpen ? 'true' : 'false'}"
+              aria-controls="cmd-body">${esc(t(cmdTableOpen ? 'console.collapse' : 'console.expand'))}</button>
+    </div>
+    <div id="cmd-body" class="cmd-body${cmdTableOpen ? ' is-open' : ''}">
     <table class="grid">
       <thead><tr>
         <th>${esc(t('console.th.cmd'))}</th>
@@ -3187,7 +3406,7 @@ async function renderConsole(prefill) {
         <th>${esc(t('console.th.desc'))}</th>
       </tr></thead>
       <tbody>
-        ${commands
+        ${listedCommands
           .map(
             (cmd) => `
           <tr>
@@ -3199,7 +3418,18 @@ async function renderConsole(prefill) {
           .join('')}
       </tbody>
     </table>
+    </div>
   `;
+
+  // 指令表展开 / 收起（2026-12-01）
+  const cmdToggle = document.getElementById('cmd-toggle');
+  const cmdBody = document.getElementById('cmd-body');
+  cmdToggle.onclick = () => {
+    cmdTableOpen = !cmdTableOpen;
+    cmdBody.classList.toggle('is-open', cmdTableOpen);
+    cmdToggle.setAttribute('aria-expanded', cmdTableOpen ? 'true' : 'false');
+    cmdToggle.textContent = t(cmdTableOpen ? 'console.collapse' : 'console.expand');
+  };
 
   const output = document.getElementById('cmd-output');
   const append = (text, isError) => {
@@ -3238,7 +3468,11 @@ async function renderConsole(prefill) {
       }
       localStorage.setItem('s1.quickUid', uid);
       const action = ALL_QUICK_ACTIONS.find((a) => a.id === btn.getAttribute('data-quick'));
-      if (action) execute(action.cmd + ' @' + uid);
+      if (!action) return;
+      // 删除类按钮（CLEAN_ACTIONS）先弹一次确认：这些按钮点下去是真的从存档里删东西，
+      // 和上面「发材料」的按钮不一样，误点没有后悔药（2026-11-29 第 618 节）。
+      if (action.confirm && !confirm(t(action.confirm))) return;
+      execute(action.cmd + ' @' + uid);
     };
   });
 
@@ -3254,6 +3488,175 @@ async function renderConsole(prefill) {
     const era = document.getElementById('token-era').value;
     execute('acttoken ' + era + ' ' + TOKEN_AMOUNT + ' @' + uid);
   };
+
+  // 第 585 节：主界面「归途道标」入口开关。点一次 = 服务端写标记 + 立即推补丁，
+  // 不需要填 UID、也不需要重登；重登后由常驻客户端补丁读同一个标记延续状态。
+  const hudBtn = document.getElementById('hud-ret');
+  const hudState = document.getElementById('hud-ret-state');
+  const paintHud = (on) => {
+    hudBtn.dataset.on = on ? '1' : '0';
+    hudState.textContent = on ? t('hud.on') : t('hud.off');
+    hudBtn.classList.toggle('hud-off', !on);
+  };
+  hudBtn.onclick = async () => {
+    const next = hudBtn.dataset.on !== '1';
+    hudBtn.disabled = true;
+    try {
+      const result = await api('/hudentry', { method: 'POST', body: { return: next } });
+      paintHud(!!result.return);
+      append(result.message || (next ? t('hud.on') : t('hud.off')));
+    } catch (error) {
+      append(t('hud.failed', error.message), true);
+    } finally {
+      hudBtn.disabled = false;
+    }
+  };
+  try {
+    const hud = await api('/hudentry');
+    paintHud(hud && hud.return !== false);
+  } catch (error) {
+    hudState.textContent = t('hud.failed', error.message);
+  }
+
+  // 第 626 节：后勤发放（2026-11-30）。下拉里是一个个小队（含「专精」变体），
+  // 选中后三个词条列表按该小队的池重新填；词条一 / 二 互斥，点发放就整发 3 件、统一写最高档。
+  const logiSuitSel = document.getElementById('logi-suit');
+  const logiState = document.getElementById('logi-state');
+  const logiSlots = [1, 2, 3].map((n) => document.getElementById('logi-s' + n));
+  state.logiSuits = state.logiSuits || [];
+
+  const logiCurrent = () => state.logiSuits.find((x) => String(x.key) === String(logiSuitSel.value));
+
+  // 词条一 / 二 不能同名：把另一边同名项禁掉；当前选中的撞了就把另一边挪到第一条不同名的。
+  const logiSync = () => {
+    const [a, b] = logiSlots;
+    if (!a || !b || a.disabled || b.disabled) return;
+    if (a.value === b.value) {
+      const altB = Array.from(b.options).find((o) => o.value !== a.value);
+      const altA = Array.from(a.options).find((o) => o.value !== b.value);
+      if (altB) b.value = altB.value;
+      else if (altA) a.value = altA.value;
+    }
+    Array.from(a.options).forEach((o) => { o.disabled = (o.value === b.value && o.value !== a.value); });
+    Array.from(b.options).forEach((o) => { o.disabled = (o.value === a.value && o.value !== b.value); });
+  };
+
+  const logiPaint = () => {
+    const suit = logiCurrent();
+    if (!suit) return;
+    logiSlots.forEach((sel, i) => {
+      const opts = (suit.options && suit.options[i]) || [];
+      const prev = sel.disabled ? '' : sel.value;
+      if (!opts.length) {
+        sel.innerHTML = '<option value="">' + esc(t('logi.noSlot')) + '</option>';
+        sel.disabled = true;
+        return;
+      }
+      sel.disabled = false;
+      // 默认挑前几条：词条一取第 1 项、词条二取第 2 项，免得一进来就是同一条被禁掉。
+      const pick = Math.min(i, opts.length - 1);
+      sel.innerHTML = opts.map((o, idx) => {
+        const mark = (o.maxTier > 1) ? ' · ' + o.maxTier : '';
+        return '<option value="' + o.id + '"' + (idx === pick ? ' selected' : '') + '>' + esc(o.name + mark) + '</option>';
+      }).join('');
+      // 尽量保留玩家已选好的词条，别每次刷新都跳回默认项。
+      if (prev && opts.some((o) => String(o.id) === String(prev))) sel.value = prev;
+    });
+    logiSync();
+    const parts = (suit.parts || []).join(' / ');
+    logiState.textContent = parts + ' · ' + t('logi.have', suit.owned || 0, (suit.parts || []).length);
+  };
+
+  const logiReload = async () => {
+    const uid = (uidInput.value || '').trim();
+    // 记住当前选中的小队：发放后列表会重建，不记就会跳回第一条。
+    const keepKey = logiSuitSel.value;
+    logiState.textContent = '…';
+    try {
+      const data = await api('/logiaffix' + (uid ? '?uid=' + encodeURIComponent(uid) : ''));
+      if (!data || data.ok === false) {
+        state.logiSuits = [];
+        logiSuitSel.innerHTML = '<option value="">' + esc(t('logi.offline')) + '</option>';
+        logiSlots.forEach((s) => { if (s) { s.innerHTML = ''; s.disabled = true; } });
+        logiState.textContent = (data && data.message) || t('logi.offline');
+        return;
+      }
+      state.logiSuits = data.suits || [];
+      if (!state.logiSuits.length) {
+        logiSuitSel.innerHTML = '<option value="">' + esc(t('logi.none')) + '</option>';
+        logiSlots.forEach((s) => { if (s) { s.innerHTML = ''; s.disabled = true; } });
+        logiState.textContent = '';
+        return;
+      }
+      // 服务端已按「普通五星 → 通用 → 老四星 → 三星」排好序，这里再按 group 包 optgroup，
+      // 让四段有标题，长下拉里一眼能分清。旧服务端没有 group 字段时就平铺；
+      // 旧服务端最多只有 0~2，第四段自然是空的，不会多出一个空标题。
+      if (state.logiSuits.some((x) => x.group !== undefined)) {
+        const buckets = [[], [], [], []];
+        state.logiSuits.forEach((x) => {
+          const g = Math.min(3, Math.max(0, Number(x.group) || 0));
+          buckets[g].push(x);
+        });
+        logiSuitSel.innerHTML = buckets.map((arr, g) => (arr.length
+          ? '<optgroup label="' + esc(t('logi.group' + g)) + '">'
+            + arr.map((x) => '<option value="' + x.key + '">' + esc(x.label) + '</option>').join('')
+            + '</optgroup>'
+          : '')).join('');
+      } else {
+        logiSuitSel.innerHTML = state.logiSuits.map((x) => '<option value="' + x.key + '">' + esc(x.label) + '</option>').join('');
+      }
+      if (keepKey && state.logiSuits.some((x) => String(x.key) === String(keepKey))) {
+        logiSuitSel.value = keepKey;
+      }
+      logiPaint();
+    } catch (error) {
+      logiState.textContent = t('logi.failed', error.message);
+    }
+  };
+
+  if (logiSuitSel && logiSlots.every(Boolean)) {
+    logiSuitSel.onchange = logiPaint;
+    logiSlots[0].onchange = logiSync;
+    logiSlots[1].onchange = logiSync;
+    document.getElementById('logi-reload').onclick = logiReload;
+    document.getElementById('logi-apply').onclick = async () => {
+      const suit = logiCurrent();
+      if (!suit) {
+        logiState.textContent = t('logi.pick');
+        return;
+      }
+      const uid = (uidInput.value || '').trim();
+      const btn = document.getElementById('logi-apply');
+      btn.disabled = true;
+      try {
+        const res = await api('/logiaffix', {
+          method: 'POST',
+          body: {
+            uid: uid ? Number(uid) : 0,
+            suitId: Number(suit.id),
+            level: Number(suit.level),
+            affix1: Number(logiSlots[0].value || 0),
+            affix2: Number(logiSlots[1].value || 0),
+            affix3: Number(logiSlots[2].disabled ? 0 : (logiSlots[2].value || 0))
+          }
+        });
+        if (res && res.ok) {
+          const done = res.message || t('logi.done');
+          await logiReload();
+          logiState.textContent = done;
+        } else {
+          logiState.textContent = t('logi.failed', (res && res.message) || '');
+        }
+      } catch (error) {
+        logiState.textContent = t('logi.failed', error.message);
+      } finally {
+        btn.disabled = false;
+      }
+    };
+    // 首次进页面就拉一次；UID 改了也重新拉（换号时列表要跟着换）。
+    await logiReload();
+    uidInput.addEventListener('change', () => { logiReload(); });
+  }
 
   document.getElementById('cmd-run').onclick = () => {
     const quick = document.getElementById('cmd-quick');

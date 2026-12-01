@@ -54,6 +54,11 @@ internal static class VirCaptureStateHelper
 
 	public const uint OffMaterialEnd = 3000u;
 
+	/// <summary>第 634 节：超强目标 boss 序号。客户端 Off_BossId_Start = 11 / Off_BossId_End = 15。</summary>
+	public const uint OffBossIdStart = 11u;
+
+	public const uint OffBossIdEnd = 15u;
+
 	public static uint FindOrAllocateMapSlot(PlayerInstance player, uint levelId)
 	{
 		uint? num = null;

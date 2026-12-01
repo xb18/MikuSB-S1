@@ -61,8 +61,33 @@ public class VirCaptureLevel_EnterLevel : ICallGSHandler
 		PlayerInstance player = connection.Player;
 		NtfSyncPlayer sync = new NtfSyncPlayer();
 		EnsureMapState(player, (uint)req.LevelId, sync);
+		// 第 634 节：伙伴岛（palwild_*）的超强目标需要一个 boss 序号，客户端
+		// VirCapture:GetMapBossIndex() 读 128/(槽+11)，为 0 时取不到 boss 配置，
+		// 地图上只画一个空白框。这里首次进图按 boss.json 的 Weight 随机定一个并落库，
+		// 之后每次进图沿用（不会因为反复进出而换 boss）。
+		EnsureBossIndex(player, (uint)req.LevelId, region.LevelRegionName, sync);
 		string rsp = $"{{\"nSeed\":{Random.Next(1, 1000000000)}}}";
 		await CallGSRouter.SendScript(connection, "VirCaptureLevel_EnterLevel", rsp, sync);
+	}
+
+	/// <summary>首次进图时给超强目标定一个 boss 序号；已有合法值就保留。</summary>
+	private static void EnsureBossIndex(PlayerInstance player, uint levelId, string? mapName, NtfSyncPlayer sync)
+	{
+		uint slot = VirCaptureStateHelper.FindOrAllocateMapSlot(player, levelId);
+		if (slot == 0u)
+		{
+			return;
+		}
+		uint current = VirCaptureStateHelper.GetUnsignedAttr(player, slot + VirCaptureStateHelper.OffBossIdStart);
+		if (VirCaptureBossConfig.IsValidIndex(mapName, current))
+		{
+			return;
+		}
+		if (!VirCaptureBossConfig.TryPick(mapName, out VirCaptureBossEntry picked))
+		{
+			return;
+		}
+		VirCaptureStateHelper.SetUnsignedAttr(player, slot + VirCaptureStateHelper.OffBossIdStart, picked.IndexId, sync);
 	}
 
 	private static void EnsureMapState(PlayerInstance player, uint levelId, NtfSyncPlayer sync)
